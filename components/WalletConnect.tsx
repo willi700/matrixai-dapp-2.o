@@ -15,11 +15,11 @@ export default function WalletConnect({ account, connect, disconnect }: WalletCo
     )
   }
   return (
-    <div className="text-right">
-      <div className="text-sm">
-        {account.slice(0, 8)}...{account.slice(-6)}
+    <div className="flex items-center gap-3">
+      <div className="text-sm font-mono bg-gray-800 px-3 py-2 rounded">
+        {account.slice(0, 6)}...{account.slice(-4)}
       </div>
-      <button onClick={disconnect} className="mt-1 text-xs text-gray-300 hover:text-white">
+      <button onClick={disconnect} className="bg-red-600 px-4 py-2 rounded text-sm hover:bg-red-700 transition-colors">
         Disconnect
       </button>
     </div>

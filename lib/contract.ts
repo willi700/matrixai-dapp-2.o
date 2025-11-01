@@ -15,6 +15,10 @@ const MATRIXAI_ABI = [
   "function publishCommunityDistribution(uint256,bytes32,uint256)",
   "function adminGrantFreeBot(address)",
   "function adminAssignReferral(address,address,bool)",
+  "function setReferralCode(string)",
+  "function codeToAddress(string) view returns (address)",
+  "function ownerCode(address) view returns (bytes32)",
+  "function lastCodeChange(address) view returns (uint256)",
 ]
 
 const ERC20_ABI = [

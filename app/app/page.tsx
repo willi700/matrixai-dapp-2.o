@@ -36,6 +36,11 @@ export default function AppPage() {
   const [publishMerkle, setPublishMerkle] = useState("")
   const [publishTotal, setPublishTotal] = useState("")
   const [publishPeriod, setPublishPeriod] = useState("1")
+  const [copied, setCopied] = useState(false)
+  const [myReferralCode, setMyReferralCode] = useState("")
+  const [newReferralCode, setNewReferralCode] = useState("")
+  const [canChangeCode, setCanChangeCode] = useState(true)
+  const [nextChangeDate, setNextChangeDate] = useState<Date | null>(null)
 
   async function connect() {
     try {
@@ -58,8 +63,39 @@ export default function AppPage() {
       setIsOwner(owner.toLowerCase() === addr.toLowerCase())
 
       await refreshUser(mat, addr)
+      await loadReferralCode(mat, addr)
     } catch (e: any) {
       setError(e.message || String(e))
+    }
+  }
+
+  async function loadReferralCode(mat: any, addr: string) {
+    try {
+      const codeHash = await mat.ownerCode(addr)
+      if (codeHash && codeHash !== "0x0000000000000000000000000000000000000000000000000000000000000000") {
+        setMyReferralCode("(Code set - share the code you created)")
+      } else {
+        setMyReferralCode("")
+      }
+
+      const lastChange = await mat.lastCodeChange(addr)
+      const lastChangeNum = Number(lastChange)
+      if (lastChangeNum > 0) {
+        const cooldownEnd = lastChangeNum + 30 * 24 * 60 * 60 // 30 days in seconds
+        const now = Math.floor(Date.now() / 1000)
+        if (now < cooldownEnd) {
+          setCanChangeCode(false)
+          setNextChangeDate(new Date(cooldownEnd * 1000))
+        } else {
+          setCanChangeCode(true)
+          setNextChangeDate(null)
+        }
+      } else {
+        setCanChangeCode(true)
+        setNextChangeDate(null)
+      }
+    } catch (e) {
+      console.error("Error loading referral code:", e)
     }
   }
 
@@ -233,11 +269,121 @@ export default function AppPage() {
     }
   }
 
+  async function setReferralCode() {
+    try {
+      setError("")
+      setStatus("")
+      if (!newReferralCode.trim()) {
+        setError("Please enter a referral code")
+        return
+      }
+      if (!canChangeCode) {
+        setError("You can only change your code once every 30 days")
+        return
+      }
+
+      const owner = await matrix.codeToAddress(newReferralCode)
+      if (owner !== "0x0000000000000000000000000000000000000000" && owner.toLowerCase() !== account?.toLowerCase()) {
+        setError("This referral code is already taken. Please choose another one.")
+        return
+      }
+
+      const tx = await matrix.setReferralCode(newReferralCode)
+      setStatus("Setting referral code...")
+      await tx.wait()
+      setStatus("Referral code set successfully!")
+      setMyReferralCode(newReferralCode)
+      setNewReferralCode("")
+      await loadReferralCode(matrix, account!)
+    } catch (e: any) {
+      setError(e.message || String(e))
+    }
+  }
+
+  function copyReferralCode() {
+    if (myReferralCode && myReferralCode !== "(Code set - share the code you created)") {
+      navigator.clipboard.writeText(myReferralCode)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    }
+  }
+
   return (
     <div>
       <Header account={account} connect={connect} disconnect={() => setAccount(null)} />
       <main className="max-w-5xl mx-auto p-6">
         <h2 className="text-2xl font-bold text-green-300 mt-6">Dashboard</h2>
+
+        {account && (
+          <div className="bg-gray-800/50 backdrop-blur-sm p-5 rounded-lg mb-6 border border-emerald-500/30">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-base font-semibold text-emerald-400">My Referral Code</h3>
+              <span className="text-xs text-gray-400 bg-gray-700/50 px-2 py-1 rounded">Earn 50% per referral</span>
+            </div>
+
+            {myReferralCode && myReferralCode !== "(Code set - share the code you created)" ? (
+              <div className="space-y-3">
+                <div className="flex gap-2">
+                  <div className="flex-1 bg-gray-900/50 border border-emerald-500/20 rounded-lg px-4 py-2.5 font-mono text-emerald-300 text-sm">
+                    {myReferralCode}
+                  </div>
+                  <button
+                    onClick={copyReferralCode}
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors text-sm"
+                  >
+                    {copied ? "✓ Copied" : "Copy"}
+                  </button>
+                </div>
+                {!canChangeCode && nextChangeDate && (
+                  <p className="text-xs text-amber-400/80">
+                    Next change available: {nextChangeDate.toLocaleDateString()}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    value={newReferralCode}
+                    onChange={(e) => setNewReferralCode(e.target.value)}
+                    placeholder="Create your code (e.g., MATRIX2024)"
+                    className="flex-1 px-4 py-2.5 rounded-lg bg-gray-900/50 text-white border border-gray-700 focus:border-emerald-500 focus:outline-none text-sm"
+                  />
+                  <button
+                    onClick={setReferralCode}
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors text-sm whitespace-nowrap"
+                  >
+                    Create Code
+                  </button>
+                </div>
+                <p className="text-xs text-gray-400">Choose a unique code. Can be changed once every 30 days.</p>
+              </div>
+            )}
+
+            {canChangeCode && myReferralCode && myReferralCode !== "(Code set - share the code you created)" && (
+              <details className="mt-3 pt-3 border-t border-gray-700/50">
+                <summary className="text-xs text-gray-400 cursor-pointer hover:text-gray-300">
+                  Change referral code
+                </summary>
+                <div className="flex gap-2 mt-2">
+                  <input
+                    value={newReferralCode}
+                    onChange={(e) => setNewReferralCode(e.target.value)}
+                    placeholder="Enter new code"
+                    className="flex-1 px-3 py-2 rounded-lg bg-gray-900/50 text-white border border-gray-700 focus:border-emerald-500 focus:outline-none text-sm"
+                  />
+                  <button
+                    onClick={setReferralCode}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors text-sm"
+                  >
+                    Update
+                  </button>
+                </div>
+              </details>
+            )}
+          </div>
+        )}
+
         <div className="grid md:grid-cols-3 gap-6 mt-4">
           <div className="bg-gray-800 p-4 rounded">
             <h4 className="text-sm text-gray-300">Staked</h4>
@@ -286,75 +432,105 @@ export default function AppPage() {
         </div>
 
         {isOwner && (
-          <section className="mt-6 bg-gray-900 p-6 rounded">
-            <h3 className="text-lg text-red-300">Admin Panel</h3>
-            <div className="grid md:grid-cols-2 gap-4 mt-4">
-              <div className="bg-gray-800 p-4 rounded">
-                <h4 className="text-sm text-gray-300">Withdraw For Investment</h4>
-                <input
-                  placeholder="Amount USDT"
-                  value={withdrawAmount}
-                  onChange={(e) => setWithdrawAmount(e.target.value)}
-                  className="w-full mt-2 p-2 rounded bg-gray-700 text-white"
-                />
-                <input
-                  placeholder="Destination address"
-                  value={investDest}
-                  onChange={(e) => setInvestDest(e.target.value)}
-                  className="w-full mt-2 p-2 rounded bg-gray-700 text-white"
-                />
-                <button onClick={withdrawForInvestment} className="w-full mt-2 bg-red-600 p-2 rounded hover:bg-red-700">
-                  Withdraw
-                </button>
-              </div>
+          <section className="mt-8 bg-gray-800/50 backdrop-blur-sm p-6 rounded-lg border border-amber-500/30">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-semibold text-amber-400">Admin Panel</h3>
+              <span className="text-xs text-gray-400 bg-gray-700/50 px-3 py-1 rounded-full">Owner Access</span>
+            </div>
 
-              <div className="bg-gray-800 p-4 rounded">
-                <h4 className="text-sm text-gray-300">Return Deposit / Publish</h4>
-                <input
-                  placeholder="Total amount USDT"
-                  value={publishTotal}
-                  onChange={(e) => setPublishTotal(e.target.value)}
-                  className="w-full mt-2 p-2 rounded bg-gray-700 text-white"
-                />
-                <input
-                  placeholder="Merkle root (0x...)"
-                  value={publishMerkle}
-                  onChange={(e) => setPublishMerkle(e.target.value)}
-                  className="w-full mt-2 p-2 rounded bg-gray-700 text-white"
-                />
-                <input
-                  placeholder="Period ID"
-                  value={publishPeriod}
-                  onChange={(e) => setPublishPeriod(e.target.value)}
-                  className="w-full mt-2 p-2 rounded bg-gray-700 text-white"
-                />
-                <div className="flex gap-2 mt-2">
-                  <button onClick={depositReturn} className="flex-1 bg-green-600 p-2 rounded hover:bg-green-700">
-                    Return
-                  </button>
-                  <button onClick={publishCommunity} className="flex-1 bg-indigo-600 p-2 rounded hover:bg-indigo-700">
-                    Publish
+            <div className="grid md:grid-cols-2 gap-4">
+              {/* Withdraw For Investment */}
+              <div className="bg-gray-900/50 border border-gray-700/50 p-5 rounded-lg">
+                <h4 className="text-sm font-medium text-gray-300 mb-3">Withdraw For Investment</h4>
+                <div className="space-y-2">
+                  <input
+                    placeholder="Amount USDT"
+                    value={withdrawAmount}
+                    onChange={(e) => setWithdrawAmount(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-lg bg-gray-800/50 text-white border border-gray-700 focus:border-amber-500 focus:outline-none text-sm"
+                  />
+                  <input
+                    placeholder="Destination address"
+                    value={investDest}
+                    onChange={(e) => setInvestDest(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-lg bg-gray-800/50 text-white border border-gray-700 focus:border-amber-500 focus:outline-none text-sm"
+                  />
+                  <button
+                    onClick={withdrawForInvestment}
+                    className="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 rounded-lg font-medium transition-colors text-sm"
+                  >
+                    Withdraw
                   </button>
                 </div>
               </div>
-            </div>
 
-            <div className="mt-4 grid md:grid-cols-2 gap-4">
-              <div className="bg-gray-800 p-4 rounded">
-                <h4 className="text-sm text-gray-300">Admin Earnings</h4>
-                <button onClick={claimAdminEarnings} className="w-full bg-yellow-500 p-2 rounded hover:bg-yellow-600">
+              {/* Return Deposit / Publish */}
+              <div className="bg-gray-900/50 border border-gray-700/50 p-5 rounded-lg">
+                <h4 className="text-sm font-medium text-gray-300 mb-3">Return Deposit / Publish</h4>
+                <div className="space-y-2">
+                  <input
+                    placeholder="Total amount USDT"
+                    value={publishTotal}
+                    onChange={(e) => setPublishTotal(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-lg bg-gray-800/50 text-white border border-gray-700 focus:border-amber-500 focus:outline-none text-sm"
+                  />
+                  <input
+                    placeholder="Merkle root (0x...)"
+                    value={publishMerkle}
+                    onChange={(e) => setPublishMerkle(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-lg bg-gray-800/50 text-white border border-gray-700 focus:border-amber-500 focus:outline-none text-sm"
+                  />
+                  <input
+                    placeholder="Period ID"
+                    value={publishPeriod}
+                    onChange={(e) => setPublishPeriod(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-lg bg-gray-800/50 text-white border border-gray-700 focus:border-amber-500 focus:outline-none text-sm"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      onClick={depositReturn}
+                      className="flex-1 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors text-sm"
+                    >
+                      Return
+                    </button>
+                    <button
+                      onClick={publishCommunity}
+                      className="flex-1 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 rounded-lg font-medium transition-colors text-sm"
+                    >
+                      Publish
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Admin Earnings */}
+              <div className="bg-gray-900/50 border border-gray-700/50 p-5 rounded-lg">
+                <h4 className="text-sm font-medium text-gray-300 mb-3">Admin Earnings</h4>
+                <button
+                  onClick={claimAdminEarnings}
+                  className="w-full px-4 py-2.5 bg-amber-600 hover:bg-amber-700 rounded-lg font-medium transition-colors text-sm"
+                >
                   Claim Admin Earnings
                 </button>
               </div>
 
-              <div className="bg-gray-800 p-4 rounded">
-                <h4 className="text-sm text-gray-300">Gifts & Referrals</h4>
-                <button onClick={grantFreeBot} className="w-full bg-blue-500 p-2 rounded hover:bg-blue-600">
-                  Grant Free Bot
-                </button>
-                <button onClick={assignReferral} className="w-full mt-2 bg-purple-500 p-2 rounded hover:bg-purple-600">
-                  Assign Referral
-                </button>
+              {/* Gifts & Referrals */}
+              <div className="bg-gray-900/50 border border-gray-700/50 p-5 rounded-lg">
+                <h4 className="text-sm font-medium text-gray-300 mb-3">Gifts & Referrals</h4>
+                <div className="space-y-2">
+                  <button
+                    onClick={grantFreeBot}
+                    className="w-full px-4 py-2.5 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition-colors text-sm"
+                  >
+                    Grant Free Bot
+                  </button>
+                  <button
+                    onClick={assignReferral}
+                    className="w-full px-4 py-2.5 bg-purple-600 hover:bg-purple-700 rounded-lg font-medium transition-colors text-sm"
+                  >
+                    Assign Referral
+                  </button>
+                </div>
               </div>
             </div>
           </section>
