@@ -362,7 +362,7 @@ export default function AppPage() {
       <main className="max-w-5xl mx-auto p-6">
         <h2 className="text-2xl font-bold text-green-300 mt-6">Dashboard</h2>
 
-        {account && botCount > 0 && (
+        {account && (botCount > 0 || isOwner) && (
           <div className="bg-gradient-to-br from-emerald-900/30 to-teal-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-emerald-500/40 shadow-lg">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-emerald-300">Your Staked Balance</h3>
@@ -398,7 +398,7 @@ export default function AppPage() {
           </div>
         )}
 
-        {account && botCount > 0 && (
+        {account && (botCount > 0 || isOwner) && (
           <div className="bg-gray-800/50 backdrop-blur-sm p-5 rounded-lg mb-6 border border-emerald-500/30">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-semibold text-emerald-400">My Referral Code</h3>
@@ -444,31 +444,33 @@ export default function AppPage() {
               </div>
             )}
 
-            {canChangeCode && myReferralCode && myReferralCode !== "(Code set - share the code you created)" && (
-              <details className="mt-3 pt-3 border-t border-gray-700/50">
-                <summary className="text-xs text-gray-400 cursor-pointer hover:text-gray-300">
-                  Change referral code
-                </summary>
-                <div className="flex gap-2 mt-2">
-                  <input
-                    value={newReferralCode}
-                    onChange={(e) => setNewReferralCode(e.target.value)}
-                    placeholder="Enter new code"
-                    className="flex-1 px-3 py-2 rounded-lg bg-gray-900/50 text-white border border-gray-700 focus:border-emerald-500 focus:outline-none text-sm"
-                  />
-                  <button
-                    onClick={setReferralCode}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors text-sm"
-                  >
-                    Update
-                  </button>
-                </div>
-              </details>
-            )}
+            {(botCount > 0 || isOwner) &&
+              myReferralCode &&
+              myReferralCode !== "(Code set - share the code you created)" && (
+                <details className="mt-3 pt-3 border-t border-gray-700/50">
+                  <summary className="text-xs text-gray-400 cursor-pointer hover:text-gray-300">
+                    Change referral code
+                  </summary>
+                  <div className="flex gap-2 mt-2">
+                    <input
+                      value={newReferralCode}
+                      onChange={(e) => setNewReferralCode(e.target.value)}
+                      placeholder="Enter new code"
+                      className="flex-1 px-3 py-2 rounded-lg bg-gray-900/50 text-white border border-gray-700 focus:border-emerald-500 focus:outline-none text-sm"
+                    />
+                    <button
+                      onClick={setReferralCode}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors text-sm"
+                    >
+                      Update
+                    </button>
+                  </div>
+                </details>
+              )}
           </div>
         )}
 
-        {account && botCount === 0 && (
+        {account && botCount === 0 && !isOwner && (
           <div className="bg-gradient-to-br from-blue-900/30 to-indigo-900/30 backdrop-blur-sm p-8 rounded-xl mb-6 border border-blue-500/40 shadow-lg text-center">
             <div className="text-5xl mb-4">🤖</div>
             <h3 className="text-2xl font-bold text-blue-300 mb-3">Welcome to MatrixAI</h3>
@@ -485,7 +487,7 @@ export default function AppPage() {
         )}
 
         <div className="grid md:grid-cols-3 gap-6 mt-4">
-          {botCount > 0 && (
+          {(botCount > 0 || isOwner) && (
             <div className="bg-gray-800 p-4 rounded">
               <h4 className="text-sm text-gray-300">Staked</h4>
               <div className="text-white text-xl">{userInfo.stakeAmount} USDT</div>
@@ -507,10 +509,12 @@ export default function AppPage() {
 
           <div
             className={`bg-gray-800 p-4 rounded ${
-              botCount === 0 ? "md:col-span-3 border-2 border-blue-500/50 shadow-lg shadow-blue-500/20" : ""
+              botCount === 0 && !isOwner ? "md:col-span-3 border-2 border-blue-500/50 shadow-lg shadow-blue-500/20" : ""
             }`}
           >
-            <h4 className={`text-sm text-gray-300 ${botCount === 0 ? "text-lg font-semibold text-blue-300" : ""}`}>
+            <h4
+              className={`text-sm text-gray-300 ${botCount === 0 && !isOwner ? "text-lg font-semibold text-blue-300" : ""}`}
+            >
               AI Agent & Referral
             </h4>
             <div className="mt-2">AI Agent price: {botPrice} USDT</div>
@@ -523,7 +527,7 @@ export default function AppPage() {
             <button onClick={buyBot} className="w-full mt-2 bg-blue-600 p-2 rounded hover:bg-blue-700">
               Buy AI Agent
             </button>
-            {botCount > 0 && (
+            {(botCount > 0 || isOwner) && (
               <div className="mt-3">
                 <button onClick={claimReferral} className="w-full bg-indigo-600 p-2 rounded hover:bg-indigo-700">
                   Claim Referral
@@ -532,7 +536,7 @@ export default function AppPage() {
             )}
           </div>
 
-          {botCount > 0 && (
+          {(botCount > 0 || isOwner) && (
             <div className="bg-gray-800 p-4 rounded">
               <h4 className="text-sm text-gray-300">Profit</h4>
               <div className="mt-2">Withdrawable: {userInfo.withdrawableStakeProfit} USDT</div>
