@@ -13,17 +13,40 @@ export default function Header({ account, connect, disconnect }: HeaderProps) {
       <div className="max-w-7xl mx-auto px-6 lg:px-8">
         <div className="flex items-center justify-between py-4">
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center emerald-glow">
-              <svg className="w-6 h-6 text-primary-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-            </div>
-            <div>
-              <div className="text-xl font-bold text-foreground group-hover:text-primary transition-colors">
-                MatrixAI
-              </div>
-              <div className="text-xs text-muted-foreground">Autonomous Staking Platform</div>
-            </div>
+            {/* Robot Head Icon */}
+            <svg
+              className="w-12 h-12 text-emerald-400 group-hover:text-emerald-300 transition-colors"
+              viewBox="0 0 100 100"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              {/* Antenna */}
+              <circle cx="50" cy="15" r="5" stroke="currentColor" strokeWidth="4" fill="none" />
+              <line x1="50" y1="20" x2="50" y2="30" stroke="currentColor" strokeWidth="4" />
+
+              {/* Robot Head */}
+              <rect x="20" y="30" width="60" height="50" rx="15" stroke="currentColor" strokeWidth="4" fill="none" />
+
+              {/* Left Ear */}
+              <rect x="15" y="45" width="8" height="20" rx="4" stroke="currentColor" strokeWidth="4" fill="none" />
+
+              {/* Right Ear */}
+              <rect x="77" y="45" width="8" height="20" rx="4" stroke="currentColor" strokeWidth="4" fill="none" />
+
+              {/* Left Eye */}
+              <circle cx="35" cy="50" r="6" fill="currentColor" />
+
+              {/* Right Eye */}
+              <circle cx="65" cy="50" r="6" fill="currentColor" />
+
+              {/* Mouth */}
+              <line x1="40" y1="65" x2="60" y2="65" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+            </svg>
+
+            {/* MATRIXAI Text */}
+            <h1 className="text-3xl font-extrabold tracking-wide text-emerald-400 group-hover:text-emerald-300 transition-colors">
+              MATRIXAI
+            </h1>
           </Link>
 
           <nav className="flex items-center gap-3">

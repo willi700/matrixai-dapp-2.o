@@ -31,9 +31,34 @@ export default function Home() {
       <Header account={account} connect={connect} disconnect={disconnect} />
       <main className="max-w-7xl mx-auto px-6 lg:px-8">
         <section className="text-center py-20 lg:py-32">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mb-8">
-            <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-            <span className="text-sm font-medium text-primary">Autonomous Staking Platform</span>
+          <div className="flex justify-center mb-8">
+            <svg
+              className="w-32 h-32 lg:w-40 lg:h-40 text-primary drop-shadow-2xl"
+              viewBox="0 0 100 100"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              {/* Antenna */}
+              <line x1="50" y1="15" x2="50" y2="25" />
+              <circle cx="50" cy="12" r="4" fill="currentColor" />
+
+              {/* Head */}
+              <rect x="25" y="25" width="50" height="45" rx="12" />
+
+              {/* Ears */}
+              <rect x="15" y="40" width="10" height="20" rx="5" />
+              <rect x="75" y="40" width="10" height="20" rx="5" />
+
+              {/* Eyes */}
+              <circle cx="38" cy="45" r="6" fill="currentColor" />
+              <circle cx="62" cy="45" r="6" fill="currentColor" />
+
+              {/* Mouth */}
+              <line x1="40" y1="60" x2="60" y2="60" />
+            </svg>
           </div>
 
           <h1 className="text-5xl lg:text-7xl font-bold text-balance leading-tight mb-6">
