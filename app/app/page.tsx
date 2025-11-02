@@ -49,6 +49,7 @@ export default function AppPage() {
       setError("")
       setStatus("")
       if (!window.ethereum) throw new Error("Install MetaMask")
+
       await window.ethereum.request({ method: "eth_requestAccounts" })
       const p = new ethers.BrowserProvider(window.ethereum)
       const s = await p.getSigner()
@@ -59,14 +60,27 @@ export default function AppPage() {
       setMatrix(mat)
       setUsdt(u)
 
-      const [bp, md, owner] = await Promise.all([mat.botPrice(), mat.minDeposit(), mat.owner()])
-      setBotPrice(fromUnits(bp))
-      setMinDeposit(fromUnits(md))
-      setIsOwner(owner.toLowerCase() === addr.toLowerCase())
+      try {
+        const [bp, md, owner] = await Promise.all([mat.botPrice(), mat.minDeposit(), mat.owner()])
+        setBotPrice(fromUnits(bp))
+        setMinDeposit(fromUnits(md))
+        setIsOwner(owner.toLowerCase() === addr.toLowerCase())
+      } catch (contractError: any) {
+        console.error("[v0] Contract call error:", contractError)
+        setError(
+          "⚠️ Contract connection issue. Please verify: (1) You're connected to BSC network, (2) Contract address is correct in environment variables, (3) Contract is deployed at that address.",
+        )
+        // Set defaults so UI still works
+        setBotPrice("0")
+        setMinDeposit("0")
+        setIsOwner(false)
+        return // Don't try to refresh user data if contract calls failed
+      }
 
       await refreshUser(mat, addr)
       await loadReferralCode(mat, addr)
     } catch (e: any) {
+      console.error("[v0] Connection error:", e)
       setError(e.message || String(e))
     }
   }
