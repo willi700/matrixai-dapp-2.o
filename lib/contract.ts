@@ -5,6 +5,14 @@ const MATRIXAI_ABI = [
   "function minDeposit() view returns (uint256)",
   "function owner() view returns (address)",
   "function getUserInfo(address) view returns (uint256,uint256,uint256,uint256,bool)",
+  "function depositBalance(address) view returns (uint256)",
+  "function depositTimestamp(address) view returns (uint256)",
+  "function lastProfitClaim(address) view returns (uint256)",
+  "function referralPending(address) view returns (uint256)",
+  "function lockDuration() view returns (uint256)",
+  "function dailyRateBp() view returns (uint256)",
+  "function totalStaked() view returns (uint256)",
+  "function userBots(address) view returns (uint256)",
   "function buyBot(string)",
   "function deposit(uint256)",
   "function claimProfit()",
@@ -19,6 +27,7 @@ const MATRIXAI_ABI = [
   "function codeToAddress(string) view returns (address)",
   "function ownerCode(address) view returns (bytes32)",
   "function lastCodeChange(address) view returns (uint256)",
+  "function setBotPrice(uint256)", // Added setBotPrice function for admin to update AI agent price
 ]
 
 const ERC20_ABI = [

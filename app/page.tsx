@@ -93,7 +93,7 @@ export default function Home() {
                 <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/20 text-primary text-sm font-semibold flex items-center justify-center mt-0.5">
                   1
                 </span>
-                <span>Users buy bot access and deposit USDT into the protocol.</span>
+                <span>Users buy AI agent access and deposit USDT into the protocol.</span>
               </li>
               <li className="flex gap-3">
                 <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/20 text-primary text-sm font-semibold flex items-center justify-center mt-0.5">
@@ -184,7 +184,7 @@ export default function Home() {
               </div>
               <div>
                 <h4 className="font-semibold text-foreground mb-1">Transparent Referrals</h4>
-                <p className="text-sm text-muted-foreground">50% of bot purchase held securely in contract</p>
+                <p className="text-sm text-muted-foreground">50% of AI agent purchase held securely in contract</p>
               </div>
             </div>
             <div className="flex gap-4">
