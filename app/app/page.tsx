@@ -160,9 +160,15 @@ export default function AppPage() {
 
   async function loadReferralCode(mat: any, addr: string) {
     try {
+      const storedCode = localStorage.getItem(`referralCode_${addr.toLowerCase()}`)
+
       const codeHash = await mat.ownerCode(addr)
       if (codeHash && codeHash !== "0x0000000000000000000000000000000000000000000000000000000000000000") {
-        setMyReferralCode("(Code set - share the code you created)")
+        if (storedCode) {
+          setMyReferralCode(storedCode)
+        } else {
+          setMyReferralCode("(Code set - contact support to retrieve)")
+        }
       } else {
         setMyReferralCode("")
       }
@@ -450,6 +456,9 @@ export default function AppPage() {
       setStatus("Setting referral code...")
       await tx.wait()
       setStatus("Referral code set successfully!")
+
+      localStorage.setItem(`referralCode_${account!.toLowerCase()}`, newReferralCode)
+
       setMyReferralCode(newReferralCode)
       setNewReferralCode("")
       await loadReferralCode(matrix, account!)
@@ -459,7 +468,11 @@ export default function AppPage() {
   }
 
   function copyReferralCode() {
-    if (myReferralCode && myReferralCode !== "(Code set - share the code you created)") {
+    if (
+      myReferralCode &&
+      myReferralCode !== "(Code set - share the code you created)" &&
+      myReferralCode !== "(Code set - contact support to retrieve)"
+    ) {
       navigator.clipboard.writeText(myReferralCode)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
@@ -569,7 +582,9 @@ export default function AppPage() {
               </div>
             </div>
 
-            {myReferralCode && myReferralCode !== "(Code set - share the code you created)" ? (
+            {myReferralCode &&
+            myReferralCode !== "(Code set - share the code you created)" &&
+            myReferralCode !== "(Code set - contact support to retrieve)" ? (
               <div className="space-y-3">
                 <div className="flex gap-2">
                   <div className="flex-1 bg-gray-900/50 border border-emerald-500/20 rounded-lg px-4 py-2.5 font-mono text-emerald-300 text-sm">
@@ -579,14 +594,68 @@ export default function AppPage() {
                     onClick={copyReferralCode}
                     className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors text-sm whitespace-nowrap"
                   >
-                    {copied ? "✓ Copied" : "Copy"}
+                    {copied ? "✓ Copied" : "Copy Code"}
                   </button>
+                </div>
+                <div className="bg-emerald-900/20 border border-emerald-500/20 rounded-lg p-3">
+                  <div className="text-xs text-gray-400 mb-2">Share this with your referrals:</div>
+                  <div className="flex gap-2">
+                    <div className="flex-1 bg-gray-900/50 border border-emerald-500/10 rounded px-3 py-2 text-xs text-emerald-300 font-mono break-all">
+                      {typeof window !== "undefined" ? `${window.location.origin}/app?ref=${myReferralCode}` : ""}
+                    </div>
+                    <button
+                      onClick={() => {
+                        if (typeof window !== "undefined") {
+                          navigator.clipboard.writeText(`${window.location.origin}/app?ref=${myReferralCode}`)
+                          setCopied(true)
+                          setTimeout(() => setCopied(false), 2000)
+                        }
+                      }}
+                      className="px-3 py-2 bg-emerald-600/80 hover:bg-emerald-700 rounded text-xs whitespace-nowrap"
+                    >
+                      {copied ? "✓" : "Copy Link"}
+                    </button>
+                  </div>
                 </div>
                 {!canChangeCode && nextChangeDate && (
                   <p className="text-xs text-amber-400/80">
                     Next change available: {nextChangeDate.toLocaleDateString()}
                   </p>
                 )}
+              </div>
+            ) : myReferralCode === "(Code set - contact support to retrieve)" ? (
+              <div className="bg-amber-900/20 border border-amber-500/30 rounded-lg p-4">
+                <p className="text-sm text-amber-300 mb-2">
+                  ⚠️ You have a referral code set, but it's not stored locally.
+                </p>
+                <p className="text-xs text-gray-400 mb-3">
+                  The blockchain only stores a hash of your code. Please enter your code below to restore it:
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    value={newReferralCode}
+                    onChange={(e) => setNewReferralCode(e.target.value)}
+                    placeholder="Enter your existing code"
+                    className="flex-1 px-4 py-2.5 rounded-lg bg-gray-900/50 text-white border border-gray-700 focus:border-emerald-500 focus:outline-none text-sm"
+                  />
+                  <button
+                    onClick={async () => {
+                      if (!newReferralCode.trim()) return
+                      const owner = await matrix.codeToAddress(newReferralCode)
+                      if (owner.toLowerCase() === account?.toLowerCase()) {
+                        localStorage.setItem(`referralCode_${account!.toLowerCase()}`, newReferralCode)
+                        setMyReferralCode(newReferralCode)
+                        setNewReferralCode("")
+                        setStatus("Referral code restored!")
+                      } else {
+                        setError("This code doesn't belong to your account")
+                      }
+                    }}
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors text-sm whitespace-nowrap"
+                  >
+                    Restore
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="space-y-2">
@@ -604,13 +673,19 @@ export default function AppPage() {
                     Create Code
                   </button>
                 </div>
-                <p className="text-xs text-gray-400">Choose a unique code. Can be changed once every 30 days.</p>
+                <p className="text-xs text-gray-400">
+                  Choose a unique code. Can be changed once every 30 days.{" "}
+                  <span className="text-emerald-400 font-medium">
+                    Save your code - you'll need it to share with others!
+                  </span>
+                </p>
               </div>
             )}
 
             {(botCount > 0 || isOwner) &&
               myReferralCode &&
-              myReferralCode !== "(Code set - share the code you created)" && (
+              myReferralCode !== "(Code set - share the code you created)" &&
+              myReferralCode !== "(Code set - contact support to retrieve)" && (
                 <details className="mt-3 pt-3 border-t border-gray-700/50">
                   <summary className="text-xs text-gray-400 cursor-pointer hover:text-gray-300">
                     Change referral code
