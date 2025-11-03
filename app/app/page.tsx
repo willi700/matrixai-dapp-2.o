@@ -228,16 +228,19 @@ export default function AppPage() {
   }
 
   async function approveIfNeeded(amount: bigint) {
-    try {
-      const allowance = await usdt.allowance(account, process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS)
-      if (BigInt(allowance) < BigInt(amount)) {
-        setStatus("Approving USDT...")
-        const tx = await usdt.approve(process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS, amount)
-        await tx.wait()
-        setStatus("Approved")
-      }
-    } catch (e: any) {
-      setError(e.message || String(e))
+    const allowance = await usdt.allowance(account, process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS)
+    console.log("[v0] Current allowance:", ethers.formatUnits(allowance, 18), "USDT")
+    console.log("[v0] Required amount:", ethers.formatUnits(amount, 18), "USDT")
+
+    if (BigInt(allowance) < BigInt(amount)) {
+      setStatus("Step 1/2: Approving USDT spend... (confirm in wallet)")
+      const tx = await usdt.approve(process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS, amount)
+      setStatus("Step 1/2: Waiting for approval confirmation...")
+      await tx.wait()
+      setStatus("Step 1/2: USDT approved ✓")
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+    } else {
+      console.log("[v0] Sufficient allowance already exists")
     }
   }
 
@@ -262,14 +265,29 @@ export default function AppPage() {
       setError("")
       setStatus("")
       const price = await matrix.botPrice()
+      console.log("[v0] AI Agent price:", ethers.formatUnits(price, 18), "USDT")
+
+      const balance = await usdt.balanceOf(account)
+      console.log("[v0] Your USDT balance:", ethers.formatUnits(balance, 18), "USDT")
+
+      if (BigInt(balance) < BigInt(price)) {
+        throw new Error(
+          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, 18)} USDT but need ${ethers.formatUnits(price, 18)} USDT`,
+        )
+      }
+
       await approveIfNeeded(price)
+
+      setStatus("Step 2/2: Buying AI Agent... (confirm in wallet)")
       const tx = await matrix.buyBot(refCode || "")
-      setStatus("Buying AI Agent...")
+      setStatus("Step 2/2: Waiting for transaction confirmation...")
       await tx.wait()
-      setStatus("AI Agent purchased")
+      setStatus("✓ AI Agent purchased successfully!")
       await refreshUser(matrix, account!)
     } catch (e: any) {
+      console.error("[v0] Buy AI Agent error:", e)
       setError(e.message || String(e))
+      setStatus("")
     }
   }
 
@@ -446,6 +464,22 @@ export default function AppPage() {
       <Header account={account} connect={connect} disconnect={() => setAccount(null)} />
       <main className="max-w-5xl mx-auto p-6">
         <h2 className="text-2xl font-bold text-green-300 mt-6">Dashboard</h2>
+
+        {!account && (
+          <div className="bg-gradient-to-br from-emerald-900/30 to-teal-900/30 backdrop-blur-sm p-8 rounded-xl mb-6 border border-emerald-500/40 shadow-lg text-center">
+            <div className="text-5xl mb-4">🤖</div>
+            <h3 className="text-2xl font-bold text-emerald-300 mb-3">Welcome to MatrixAI</h3>
+            <p className="text-gray-300 mb-6 max-w-2xl mx-auto">
+              Get started by purchasing your first AI Agent to unlock staking rewards, referral earnings, and access to
+              the full platform features.
+            </p>
+            <div className="inline-flex items-center gap-2 text-sm text-emerald-400 bg-emerald-900/30 px-4 py-2 rounded-lg border border-emerald-500/30">
+              <span>↓</span>
+              <span>Connect your wallet to begin</span>
+              <span>↓</span>
+            </div>
+          </div>
+        )}
 
         {account && !isCorrectNetwork && (
           <div className="bg-red-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-red-500/50 shadow-lg">
@@ -635,7 +669,7 @@ export default function AppPage() {
               value={refCode}
               onChange={(e) => setRefCode(e.target.value)}
               placeholder="Referral code (optional)"
-              className="w-full mt-2 p-2 rounded bg-gray-700 text-white"
+              className="w-full mt-2 p-2 rounded-lg bg-gray-700 text-white"
             />
             <button onClick={buyBot} className="w-full mt-2 bg-blue-600 p-2 rounded hover:bg-blue-700">
               Buy AI Agent
