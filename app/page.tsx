@@ -190,6 +190,43 @@ export default function Home() {
             </div>
           </section>
 
+          <section className="relative rounded-3xl overflow-hidden mb-16">
+            {/* Background image */}
+            <div
+              className="absolute inset-0 bg-cover bg-center"
+              style={{
+                backgroundImage:
+                  "url(https://hebbkx1anhila5yf.public.blob.vercel-storage.com/5785154475239607175-tJvJWCgvapcXLB8dYbIZNcIayCWi39.jpg)",
+              }}
+            />
+
+            {/* Dark overlay for text readability */}
+            <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/60 to-black/75" />
+
+            {/* Content */}
+            <div className="relative z-10 p-8 lg:p-16">
+              <div className="max-w-4xl mx-auto">
+                <div className="text-center mb-8">
+                  <h2 className="text-4xl lg:text-5xl font-bold text-primary mb-6">Money Market Story</h2>
+                  <div className="glass-card p-6 lg:p-8 rounded-xl backdrop-blur-md bg-black/40 border-primary/20">
+                    <p className="text-lg text-foreground/90 leading-relaxed mb-6">
+                      Money market funds provide short-term liquidity and earn yield by lending to institutions and
+                      using high-quality, low-duration instruments. MatrixAI collaborates with vetted investment
+                      operators to deploy portions of pooled capital into low-risk money market products — improving
+                      yield stability and enabling daily profit distributions to our community.
+                    </p>
+                    <div className="p-4 rounded-xl bg-primary/10 border border-primary/30">
+                      <p className="text-sm text-foreground/80 leading-relaxed">
+                        <span className="font-semibold text-primary">Note:</span> All external investments are managed
+                        by the AI agent. Always verify returned funds on-chain via contract events and balance checks.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <section className="grid lg:grid-cols-1 gap-6 lg:gap-8 mb-16">
             <div className="glass-card p-8 lg:p-10 rounded-2xl group hover:border-primary/30 transition-all">
               <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-6 group-hover:bg-primary/20 transition-colors">
@@ -202,18 +239,70 @@ export default function Home() {
                   />
                 </svg>
               </div>
-              <h3 className="text-2xl font-bold text-foreground mb-4">Money Market Story</h3>
-              <p className="text-muted-foreground leading-relaxed mb-4">
-                Money market funds provide short-term liquidity and earn yield by lending to institutions and using
-                high-quality, low-duration instruments. MatrixAI collaborates with vetted investment operators to deploy
-                portions of pooled capital into low-risk money market products — improving yield stability and enabling
-                daily profit distributions to our community.
-              </p>
-              <div className="mt-6 p-4 rounded-xl bg-muted/30 border border-border/50">
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  <span className="font-semibold text-foreground">Note:</span> All external investments are managed by
-                  the AI agent. Always verify returned funds on-chain via contract events and balance checks.
-                </p>
+              <h3 className="text-2xl font-bold text-foreground mb-4">Platform Benefits</h3>
+              <div className="grid md:grid-cols-2 gap-6">
+                <div className="flex gap-4">
+                  <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
+                    <svg className="w-4 h-4 text-primary" fill="currentColor" viewBox="0 0 20 20">
+                      <path
+                        fillRule="evenodd"
+                        d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-foreground mb-1">Daily Yield Distribution</h4>
+                    <p className="text-sm text-muted-foreground">
+                      0.55% default rate calculated and claimable on-chain
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-4">
+                  <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
+                    <svg className="w-4 h-4 text-primary" fill="currentColor" viewBox="0 0 20 20">
+                      <path
+                        fillRule="evenodd"
+                        d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-foreground mb-1">Transparent Referrals</h4>
+                    <p className="text-sm text-muted-foreground">50% of AI agent purchase held securely in contract</p>
+                  </div>
+                </div>
+                <div className="flex gap-4">
+                  <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
+                    <svg className="w-4 h-4 text-primary" fill="currentColor" viewBox="0 0 20 20">
+                      <path
+                        fillRule="evenodd"
+                        d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-foreground mb-1">Community Distributions</h4>
+                    <p className="text-sm text-muted-foreground">Fair allocation via Merkle proof verification</p>
+                  </div>
+                </div>
+                <div className="flex gap-4">
+                  <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
+                    <svg className="w-4 h-4 text-primary" fill="currentColor" viewBox="0 0 20 20">
+                      <path
+                        fillRule="evenodd"
+                        d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-foreground mb-1">Secure AI Controls</h4>
+                    <p className="text-sm text-muted-foreground">Safe external investment management and returns</p>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
@@ -237,7 +326,7 @@ export default function Home() {
                   <svg className="w-4 h-4 text-primary" fill="currentColor" viewBox="0 0 20 20">
                     <path
                       fillRule="evenodd"
-                      d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                      d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
                       clipRule="evenodd"
                     />
                   </svg>
