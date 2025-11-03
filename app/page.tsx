@@ -108,7 +108,89 @@ export default function Home() {
             </div>
           </section>
 
-          <section id="how-it-works" className="grid lg:grid-cols-2 gap-6 lg:gap-8 mb-16">
+          <section id="how-it-works" className="relative rounded-3xl overflow-hidden mb-16">
+            {/* Background image */}
+            <div
+              className="absolute inset-0 bg-cover bg-center"
+              style={{
+                backgroundImage:
+                  "url(https://hebbkx1anhila5yf.public.blob.vercel-storage.com/5785154475239607135-Vt2vCMeSxPuNG7p0Y5cdniGRJ7jpsd.jpg)",
+              }}
+            />
+
+            {/* Dark overlay for text readability */}
+            <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/70 to-black/80" />
+
+            {/* Content */}
+            <div className="relative z-10 p-8 lg:p-16">
+              <div className="max-w-4xl mx-auto">
+                <div className="text-center mb-12">
+                  <h2 className="text-4xl lg:text-5xl font-bold text-primary mb-4">How MatrixAI Works</h2>
+                  <p className="text-lg text-muted-foreground">Four simple steps to autonomous AI-powered staking</p>
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
+                  <div className="glass-card p-6 lg:p-8 rounded-xl backdrop-blur-md bg-black/40 border-primary/20 hover:border-primary/40 transition-all group">
+                    <div className="flex items-start gap-4">
+                      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-primary/20 text-primary text-xl font-bold flex items-center justify-center group-hover:bg-primary/30 transition-colors">
+                        1
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold text-foreground mb-2">Buy AI Agent Access</h3>
+                        <p className="text-muted-foreground leading-relaxed">
+                          Users buy AI agent access and deposit USDT into the protocol.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="glass-card p-6 lg:p-8 rounded-xl backdrop-blur-md bg-black/40 border-primary/20 hover:border-primary/40 transition-all group">
+                    <div className="flex items-start gap-4">
+                      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-primary/20 text-primary text-xl font-bold flex items-center justify-center group-hover:bg-primary/30 transition-colors">
+                        2
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold text-foreground mb-2">AI Pools & Invests</h3>
+                        <p className="text-muted-foreground leading-relaxed">
+                          AI agent pools funds and invests into trusted money market strategies managed off-chain.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="glass-card p-6 lg:p-8 rounded-xl backdrop-blur-md bg-black/40 border-primary/20 hover:border-primary/40 transition-all group">
+                    <div className="flex items-start gap-4">
+                      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-primary/20 text-primary text-xl font-bold flex items-center justify-center group-hover:bg-primary/30 transition-colors">
+                        3
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold text-foreground mb-2">Daily Profit Distribution</h3>
+                        <p className="text-muted-foreground leading-relaxed">
+                          Profits returned to the contract are distributed daily to stakers via on-chain accounting.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="glass-card p-6 lg:p-8 rounded-xl backdrop-blur-md bg-black/40 border-primary/20 hover:border-primary/40 transition-all group">
+                    <div className="flex items-start gap-4">
+                      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-primary/20 text-primary text-xl font-bold flex items-center justify-center group-hover:bg-primary/30 transition-colors">
+                        4
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold text-foreground mb-2">Claim Rewards</h3>
+                        <p className="text-muted-foreground leading-relaxed">
+                          Referral rewards and community pool are claimable on-chain.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="grid lg:grid-cols-1 gap-6 lg:gap-8 mb-16">
             <div className="glass-card p-8 lg:p-10 rounded-2xl group hover:border-primary/30 transition-all">
               <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-6 group-hover:bg-primary/20 transition-colors">
                 <svg className="w-6 h-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -117,48 +199,6 @@ export default function Home() {
                     strokeLinejoin="round"
                     strokeWidth={2}
                     d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-2xl font-bold text-foreground mb-4">How MatrixAI Works</h3>
-              <ol className="space-y-4 text-muted-foreground leading-relaxed">
-                <li className="flex gap-3">
-                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/20 text-primary text-sm font-semibold flex items-center justify-center mt-0.5">
-                    1
-                  </span>
-                  <span>Users buy AI agent access and deposit USDT into the protocol.</span>
-                </li>
-                <li className="flex gap-3">
-                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/20 text-primary text-sm font-semibold flex items-center justify-center mt-0.5">
-                    2
-                  </span>
-                  <span>Admin pools funds and invests into trusted money market strategies managed off-chain.</span>
-                </li>
-                <li className="flex gap-3">
-                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/20 text-primary text-sm font-semibold flex items-center justify-center mt-0.5">
-                    3
-                  </span>
-                  <span>
-                    Profits returned to the contract are distributed daily to stakers via on-chain accounting.
-                  </span>
-                </li>
-                <li className="flex gap-3">
-                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/20 text-primary text-sm font-semibold flex items-center justify-center mt-0.5">
-                    4
-                  </span>
-                  <span>Referral rewards and community pool are claimable on-chain.</span>
-                </li>
-              </ol>
-            </div>
-
-            <div className="glass-card p-8 lg:p-10 rounded-2xl group hover:border-primary/30 transition-all">
-              <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-6 group-hover:bg-primary/20 transition-colors">
-                <svg className="w-6 h-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                   />
                 </svg>
               </div>
@@ -172,7 +212,7 @@ export default function Home() {
               <div className="mt-6 p-4 rounded-xl bg-muted/30 border border-border/50">
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   <span className="font-semibold text-foreground">Note:</span> All external investments are managed by
-                  the admin; always verify returned funds on-chain via contract events and balance checks.
+                  the AI agent. Always verify returned funds on-chain via contract events and balance checks.
                 </p>
               </div>
             </div>
@@ -248,7 +288,7 @@ export default function Home() {
                   </svg>
                 </div>
                 <div>
-                  <h4 className="font-semibold text-foreground mb-1">Secure Admin Controls</h4>
+                  <h4 className="font-semibold text-foreground mb-1">Secure AI Controls</h4>
                   <p className="text-sm text-muted-foreground">Safe external investment management and returns</p>
                 </div>
               </div>

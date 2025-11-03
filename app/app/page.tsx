@@ -43,6 +43,8 @@ export default function AppPage() {
   const [canChangeCode, setCanChangeCode] = useState(true)
   const [nextChangeDate, setNextChangeDate] = useState<Date | null>(null)
   const [newBotPrice, setNewBotPrice] = useState("")
+  const [currentChainId, setCurrentChainId] = useState<number | null>(null)
+  const [isCorrectNetwork, setIsCorrectNetwork] = useState(true)
 
   async function connect() {
     try {
@@ -54,6 +56,29 @@ export default function AppPage() {
       const p = new ethers.BrowserProvider(window.ethereum)
       const s = await p.getSigner()
       const addr = await s.getAddress()
+
+      const network = await p.getNetwork()
+      const chainId = Number(network.chainId)
+      setCurrentChainId(chainId)
+
+      const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
+      const correctNetwork = chainId === expectedChainId
+      setIsCorrectNetwork(correctNetwork)
+
+      if (!correctNetwork) {
+        const networkName =
+          expectedChainId === 56
+            ? "BSC Mainnet"
+            : expectedChainId === 97
+              ? "BSC Testnet"
+              : `Chain ID ${expectedChainId}`
+        setError(
+          `⚠️ Wrong network! Please switch to ${networkName} (Chain ID: ${expectedChainId}). You're currently on Chain ID: ${chainId}`,
+        )
+        setAccount(addr)
+        return
+      }
+
       setAccount(addr)
 
       const { matrix: mat, usdt: u } = getContracts(s)
@@ -68,13 +93,12 @@ export default function AppPage() {
       } catch (contractError: any) {
         console.error("[v0] Contract call error:", contractError)
         setError(
-          "⚠️ Contract connection issue. Please verify: (1) You're connected to BSC network, (2) Contract address is correct in environment variables, (3) Contract is deployed at that address.",
+          "⚠️ Contract connection issue. Please verify: (1) Contract address is correct in environment variables, (2) Contract is deployed at that address.",
         )
-        // Set defaults so UI still works
         setBotPrice("0")
         setMinDeposit("0")
         setIsOwner(false)
-        return // Don't try to refresh user data if contract calls failed
+        return
       }
 
       await refreshUser(mat, addr)
@@ -82,6 +106,53 @@ export default function AppPage() {
     } catch (e: any) {
       console.error("[v0] Connection error:", e)
       setError(e.message || String(e))
+    }
+  }
+
+  async function switchNetwork() {
+    try {
+      const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
+      const chainIdHex = "0x" + expectedChainId.toString(16)
+
+      await window.ethereum.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: chainIdHex }],
+      })
+
+      setTimeout(() => connect(), 1000)
+    } catch (switchError: any) {
+      if (switchError.code === 4902) {
+        try {
+          const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
+          const chainIdHex = "0x" + expectedChainId.toString(16)
+
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [
+              {
+                chainId: chainIdHex,
+                chainName: expectedChainId === 56 ? "BNB Smart Chain" : "BNB Smart Chain Testnet",
+                nativeCurrency: {
+                  name: "BNB",
+                  symbol: "BNB",
+                  decimals: 18,
+                },
+                rpcUrls:
+                  expectedChainId === 56
+                    ? ["https://bsc-dataseed.binance.org/"]
+                    : ["https://data-seed-prebsc-1-s1.binance.org:8545/"],
+                blockExplorerUrls: expectedChainId === 56 ? ["https://bscscan.com"] : ["https://testnet.bscscan.com"],
+              },
+            ],
+          })
+
+          setTimeout(() => connect(), 1000)
+        } catch (addError) {
+          setError("Failed to add BSC network to MetaMask")
+        }
+      } else {
+        setError("Failed to switch network: " + switchError.message)
+      }
     }
   }
 
@@ -376,6 +447,28 @@ export default function AppPage() {
       <main className="max-w-5xl mx-auto p-6">
         <h2 className="text-2xl font-bold text-green-300 mt-6">Dashboard</h2>
 
+        {account && !isCorrectNetwork && (
+          <div className="bg-red-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-red-500/50 shadow-lg">
+            <div className="flex items-start gap-4">
+              <div className="text-3xl">⚠️</div>
+              <div className="flex-1">
+                <h3 className="text-lg font-semibold text-red-300 mb-2">Wrong Network Detected</h3>
+                <p className="text-gray-300 mb-4">
+                  You're connected to Chain ID: {currentChainId}. This app requires{" "}
+                  {Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56") === 56 ? "BSC Mainnet" : "BSC Testnet"} (Chain ID:{" "}
+                  {process.env.NEXT_PUBLIC_CHAIN_ID || "56"}).
+                </p>
+                <button
+                  onClick={switchNetwork}
+                  className="px-6 py-3 bg-red-600 hover:bg-red-700 rounded-lg font-medium transition-colors"
+                >
+                  Switch to BSC Network
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {account && (botCount > 0 || isOwner) && (
           <div className="bg-gradient-to-br from-emerald-900/30 to-teal-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-emerald-500/40 shadow-lg">
             <div className="flex items-center justify-between mb-4">
@@ -404,6 +497,12 @@ export default function AppPage() {
                 <div className="text-xs text-amber-400 mt-1">USDT</div>
               </div>
             </div>
+            <div className="mt-4 p-3 rounded-lg bg-emerald-900/20 border border-emerald-500/20">
+              <p className="text-xs text-gray-300 leading-relaxed">
+                <span className="font-semibold text-emerald-400">ℹ️ Note:</span> All external investments are managed by
+                the AI agent to optimize returns.
+              </p>
+            </div>
             {userInfo.lockEnd > 0 && (
               <div className="mt-4 text-sm text-gray-400">
                 Lock ends: {new Date(userInfo.lockEnd * 1000).toLocaleDateString()}
@@ -427,7 +526,7 @@ export default function AppPage() {
                   </div>
                   <button
                     onClick={copyReferralCode}
-                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors text-sm"
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors text-sm whitespace-nowrap"
                   >
                     {copied ? "✓ Copied" : "Copy"}
                   </button>
@@ -474,7 +573,7 @@ export default function AppPage() {
                     />
                     <button
                       onClick={setReferralCode}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors text-sm"
+                      className="px-4 py-2 bg-emerald-600 p-2 rounded hover:bg-emerald-700"
                     >
                       Update
                     </button>
