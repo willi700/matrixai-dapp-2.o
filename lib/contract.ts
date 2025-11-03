@@ -13,6 +13,7 @@ const MATRIXAI_ABI = [
   "function dailyRateBp() view returns (uint256)",
   "function totalStaked() view returns (uint256)",
   "function userBots(address) view returns (uint256)",
+  "function referralCount(address) view returns (uint256)", // Added referralCount function to track how many people used user's referral code
   "function buyBot(string)",
   "function deposit(uint256)",
   "function claimProfit()",

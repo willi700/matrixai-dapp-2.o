@@ -28,6 +28,8 @@ export default function AppPage() {
   const [minDeposit, setMinDeposit] = useState("0")
   const [isOwner, setIsOwner] = useState(false)
   const [botCount, setBotCount] = useState(0)
+  const [walletBalance, setWalletBalance] = useState("0")
+  const [referralCount, setReferralCount] = useState(0)
   const [status, setStatus] = useState("")
   const [error, setError] = useState("")
   const [depositAmount, setDepositAmount] = useState("20")
@@ -188,16 +190,21 @@ export default function AppPage() {
 
   async function refreshUser(mat: any, addr: string) {
     try {
-      const [balance, refPending, lastClaim, depositTime, dailyRate, userBotsCount] = await Promise.all([
-        mat.depositBalance(addr),
-        mat.referralPending(addr),
-        mat.lastProfitClaim(addr),
-        mat.depositTimestamp(addr),
-        mat.dailyRateBp(),
-        mat.userBots(addr),
-      ])
+      const [balance, refPending, lastClaim, depositTime, dailyRate, userBotsCount, usdtBalance, refCount] =
+        await Promise.all([
+          mat.depositBalance(addr),
+          mat.referralPending(addr),
+          mat.lastProfitClaim(addr),
+          mat.depositTimestamp(addr),
+          mat.dailyRateBp(),
+          mat.userBots(addr),
+          usdt.balanceOf(addr),
+          mat.referralCount(addr),
+        ])
 
       setBotCount(Number(userBotsCount))
+      setWalletBalance(fromUnits(usdtBalance))
+      setReferralCount(Number(refCount))
 
       const principal = BigInt(balance)
       const lastClaimNum = Number(lastClaim)
@@ -514,7 +521,12 @@ export default function AppPage() {
                 </span>
               </div>
             </div>
-            <div className="grid md:grid-cols-3 gap-4">
+            <div className="grid md:grid-cols-4 gap-4">
+              <div className="bg-gray-900/40 border border-blue-500/20 rounded-lg p-4">
+                <div className="text-sm text-gray-400 mb-1">Wallet Balance</div>
+                <div className="text-2xl font-bold text-blue-300">{walletBalance}</div>
+                <div className="text-xs text-blue-400 mt-1">USDT</div>
+              </div>
               <div className="bg-gray-900/40 border border-emerald-500/20 rounded-lg p-4">
                 <div className="text-sm text-gray-400 mb-1">Total Staked</div>
                 <div className="text-2xl font-bold text-white">{userInfo.stakeAmount}</div>
@@ -549,7 +561,12 @@ export default function AppPage() {
           <div className="bg-gray-800/50 backdrop-blur-sm p-5 rounded-lg mb-6 border border-emerald-500/30">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-semibold text-emerald-400">My Referral Code</h3>
-              <span className="text-xs text-gray-400 bg-gray-700/50 px-2 py-1 rounded">Earn 50% per referral</span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-emerald-400 bg-emerald-900/30 px-2 py-1 rounded border border-emerald-500/30">
+                  {referralCount} referral{referralCount !== 1 ? "s" : ""}
+                </span>
+                <span className="text-xs text-gray-400 bg-gray-700/50 px-2 py-1 rounded">Earn 50% per referral</span>
+              </div>
             </div>
 
             {myReferralCode && myReferralCode !== "(Code set - share the code you created)" ? (
