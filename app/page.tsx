@@ -53,6 +53,33 @@ export default function Home() {
 
             {/* Content */}
             <div className="relative z-10 text-center py-20 lg:py-32 px-6">
+              <div className="flex justify-center mb-8">
+                <svg
+                  className="w-32 h-32 lg:w-40 lg:h-40 drop-shadow-2xl"
+                  viewBox="0 0 100 100"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  {/* Antenna */}
+                  <line x1="50" y1="10" x2="50" y2="25" stroke="#10b981" strokeWidth="3" strokeLinecap="round" />
+                  <circle cx="50" cy="10" r="4" fill="#10b981" />
+
+                  {/* Head */}
+                  <rect x="25" y="25" width="50" height="45" rx="12" stroke="#10b981" strokeWidth="3" fill="none" />
+
+                  {/* Ears */}
+                  <rect x="18" y="35" width="7" height="20" rx="3" stroke="#10b981" strokeWidth="3" fill="none" />
+                  <rect x="75" y="35" width="7" height="20" rx="3" stroke="#10b981" strokeWidth="3" fill="none" />
+
+                  {/* Eyes */}
+                  <circle cx="38" cy="45" r="6" fill="#10b981" />
+                  <circle cx="62" cy="45" r="6" fill="#10b981" />
+
+                  {/* Mouth */}
+                  <line x1="38" y1="60" x2="62" y2="60" stroke="#10b981" strokeWidth="3" strokeLinecap="round" />
+                </svg>
+              </div>
+
               <h1 className="text-5xl lg:text-7xl font-bold text-balance leading-tight mb-6">
                 <span className="text-primary drop-shadow-2xl">MatrixAI</span>
                 <br />
