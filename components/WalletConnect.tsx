@@ -9,9 +9,15 @@ interface WalletConnectProps {
 export default function WalletConnect({ account, connect, disconnect }: WalletConnectProps) {
   if (!account) {
     return (
-      <button onClick={connect} className="bg-blue-600 px-4 py-2 rounded hover:bg-blue-700">
-        Connect Wallet
-      </button>
+      <div className="flex flex-col items-end gap-1">
+        <button
+          onClick={connect}
+          className="bg-emerald-600 px-6 py-2.5 rounded-lg hover:bg-emerald-700 transition-colors font-medium"
+        >
+          Connect Wallet
+        </button>
+        <div className="text-xs text-gray-400">Supports MetaMask, Trust Wallet, Coinbase Wallet & more</div>
+      </div>
     )
   }
   return (

@@ -52,7 +52,8 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      if (!window.ethereum) throw new Error("Install MetaMask")
+      if (!window.ethereum)
+        throw new Error("Please install a Web3 wallet (MetaMask, Trust Wallet, Coinbase Wallet, etc.)")
 
       await window.ethereum.request({ method: "eth_requestAccounts" })
       const p = new ethers.BrowserProvider(window.ethereum)
