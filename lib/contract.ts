@@ -22,7 +22,8 @@ const MATRIXAI_ABI = [
   "function withdrawForInvestment(uint256,address)",
   "function depositReturn(uint256)",
   "function publishCommunityDistribution(uint256,bytes32,uint256)",
-  "function adminGrantFreeBot(address)",
+  "function grantFreeBot(address)", // Common naming pattern
+  "function adminGrantFreeBot(address)", // Alternative naming
   "function adminAssignReferral(address,address,bool)",
   "function setReferralCode(string)",
   "function codeToAddress(string) view returns (address)",

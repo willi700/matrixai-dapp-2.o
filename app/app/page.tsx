@@ -450,13 +450,36 @@ export default function AppPage() {
 
   async function grantFreeBot() {
     try {
+      setError("")
+      setStatus("")
       const addr = prompt("Address to grant free AI Agent")
       if (!addr) return
-      const tx = await matrix.adminGrantFreeBot(addr)
-      await tx.wait()
-      alert("Granted")
+
+      console.log("[v0] Attempting to grant free bot to:", addr)
+
+      try {
+        // Try grantFreeBot first (more common naming)
+        const tx = await matrix.grantFreeBot(addr)
+        setStatus("Granting free AI Agent...")
+        await tx.wait()
+        setStatus("✓ Free AI Agent granted successfully!")
+      } catch (firstError: any) {
+        console.log("[v0] grantFreeBot failed, trying adminGrantFreeBot:", firstError.message)
+        // If that fails, try adminGrantFreeBot
+        const tx = await matrix.adminGrantFreeBot(addr)
+        setStatus("Granting free AI Agent...")
+        await tx.wait()
+        setStatus("✓ Free AI Agent granted successfully!")
+      }
     } catch (e: any) {
-      setError(e.message || String(e))
+      console.error("[v0] Grant free bot error:", e)
+      if (e.message?.includes("no fallback")) {
+        setError(
+          "⚠️ Contract ABI mismatch. The function doesn't exist in the deployed contract. Please verify: (1) Contract address is correct, (2) Contract ABI matches deployed contract, (3) Function name is correct in the contract.",
+        )
+      } else {
+        setError(e.message || String(e))
+      }
     }
   }
 
