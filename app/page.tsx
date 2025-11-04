@@ -38,73 +38,56 @@ export default function Home() {
       <div className="relative z-10">
         <Header account={account} connect={connect} disconnect={disconnect} />
         <main className="max-w-7xl mx-auto px-6 lg:px-8">
-          <section className="text-center py-20 lg:py-32">
-            <div className="flex justify-center mb-8">
-              <svg
-                className="w-32 h-32 lg:w-40 lg:h-40 text-primary drop-shadow-2xl"
-                viewBox="0 0 100 100"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                {/* Antenna */}
-                <line x1="50" y1="15" x2="50" y2="25" />
-                <circle cx="50" cy="12" r="4" fill="currentColor" />
+          <section className="relative rounded-3xl overflow-hidden my-16">
+            {/* Background image */}
+            <div
+              className="absolute inset-0 bg-cover bg-center"
+              style={{
+                backgroundImage:
+                  "url(https://hebbkx1anhila5yf.public.blob.vercel-storage.com/5785141912460266423-z11ybtmz6VQqDhC5M1F1lwQx2vxOgD.jpg)",
+              }}
+            />
 
-                {/* Head */}
-                <rect x="25" y="25" width="50" height="45" rx="12" />
+            {/* Dark overlay for text readability */}
+            <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/60" />
 
-                {/* Ears */}
-                <rect x="15" y="40" width="10" height="20" rx="5" />
-                <rect x="75" y="40" width="10" height="20" rx="5" />
+            {/* Content */}
+            <div className="relative z-10 text-center py-20 lg:py-32 px-6">
+              <h1 className="text-5xl lg:text-7xl font-bold text-balance leading-tight mb-6">
+                <span className="text-primary drop-shadow-2xl">MatrixAI</span>
+                <br />
+                <span className="text-3xl lg:text-5xl text-foreground/90 font-light">
+                  Autonomous Staking + Money Market
+                </span>
+              </h1>
 
-                {/* Eyes */}
-                <circle cx="38" cy="45" r="6" fill="currentColor" />
-                <circle cx="62" cy="45" r="6" fill="currentColor" />
+              <p className="mt-6 text-lg lg:text-xl text-foreground/80 max-w-3xl mx-auto text-pretty leading-relaxed drop-shadow-lg">
+                Stake BEP-20 USDT, let AI backed strategies and real-world money market allocations work for you. Earn
+                daily yields, enjoy transparent on chain accounting, and participate in community rewards.
+              </p>
 
-                {/* Mouth */}
-                <line x1="40" y1="60" x2="60" y2="60" />
-              </svg>
-            </div>
-
-            <h1 className="text-5xl lg:text-7xl font-bold text-balance leading-tight mb-6">
-              <span className="bg-gradient-to-r from-foreground via-primary to-foreground bg-clip-text text-transparent">
-                MatrixAI
-              </span>
-              <br />
-              <span className="text-4xl lg:text-6xl text-muted-foreground font-light">
-                Autonomous Staking + Money Market
-              </span>
-            </h1>
-
-            <p className="mt-6 text-lg lg:text-xl text-muted-foreground max-w-3xl mx-auto text-pretty leading-relaxed">
-              Stake BEP-20 USDT, let AI-backed strategies and real-world money market allocations work for you. Earn
-              daily yields, enjoy transparent on-chain accounting, and participate in community rewards.
-            </p>
-
-            <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center items-center">
-              <Link
-                href="/app"
-                className="premium-button px-8 py-4 rounded-xl text-primary-foreground font-semibold text-lg inline-flex items-center gap-2 group"
-              >
-                Launch DApp
-                <svg
-                  className="w-5 h-5 group-hover:translate-x-1 transition-transform"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
+              <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center items-center">
+                <Link
+                  href="/app"
+                  className="premium-button px-8 py-4 rounded-xl text-primary-foreground font-semibold text-lg inline-flex items-center gap-2 group"
                 >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                </svg>
-              </Link>
-              <a
-                href="#how-it-works"
-                className="px-8 py-4 rounded-xl border border-border bg-card/50 backdrop-blur-sm text-foreground font-semibold text-lg hover:bg-card transition-all"
-              >
-                Learn More
-              </a>
+                  Launch DApp
+                  <svg
+                    className="w-5 h-5 group-hover:translate-x-1 transition-transform"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                  </svg>
+                </Link>
+                <a
+                  href="#how-it-works"
+                  className="px-8 py-4 rounded-xl border border-border bg-card/50 backdrop-blur-sm text-foreground font-semibold text-lg hover:bg-card transition-all"
+                >
+                  Learn More
+                </a>
+              </div>
             </div>
           </section>
 
