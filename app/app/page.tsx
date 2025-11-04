@@ -47,16 +47,70 @@ export default function AppPage() {
   const [newBotPrice, setNewBotPrice] = useState("")
   const [currentChainId, setCurrentChainId] = useState<number | null>(null)
   const [isCorrectNetwork, setIsCorrectNetwork] = useState(true)
+  const [showWalletSelector, setShowWalletSelector] = useState(false)
+  const [availableWallets, setAvailableWallets] = useState<Array<{ name: string; provider: any }>>([])
 
-  async function connect() {
+  function detectWallets() {
+    const wallets: Array<{ name: string; provider: any }> = []
+
+    if (typeof window === "undefined") return wallets
+
+    // Check for MetaMask
+    if (window.ethereum?.isMetaMask) {
+      wallets.push({ name: "MetaMask", provider: window.ethereum })
+    }
+
+    // Check for Trust Wallet
+    if (window.ethereum?.isTrust || window.trustwallet) {
+      wallets.push({ name: "Trust Wallet", provider: window.trustwallet || window.ethereum })
+    }
+
+    // Check for Coinbase Wallet
+    if (window.ethereum?.isCoinbaseWallet || window.coinbaseWalletExtension) {
+      wallets.push({ name: "Coinbase Wallet", provider: window.coinbaseWalletExtension || window.ethereum })
+    }
+
+    // Check for Brave Wallet
+    if (window.ethereum?.isBraveWallet) {
+      wallets.push({ name: "Brave Wallet", provider: window.ethereum })
+    }
+
+    // Check for generic ethereum provider (fallback)
+    if (window.ethereum && wallets.length === 0) {
+      wallets.push({ name: "Web3 Wallet", provider: window.ethereum })
+    }
+
+    return wallets
+  }
+
+  async function initiateConnection() {
+    const wallets = detectWallets()
+
+    if (wallets.length === 0) {
+      setError(
+        "No Web3 wallet detected. Please install MetaMask, Trust Wallet, Coinbase Wallet, or another Web3 wallet.",
+      )
+      return
+    }
+
+    if (wallets.length === 1) {
+      // Only one wallet, connect directly
+      await connectWithProvider(wallets[0].provider)
+    } else {
+      // Multiple wallets, show selector
+      setAvailableWallets(wallets)
+      setShowWalletSelector(true)
+    }
+  }
+
+  async function connectWithProvider(provider: any) {
     try {
       setError("")
       setStatus("")
-      if (!window.ethereum)
-        throw new Error("Please install a Web3 wallet (MetaMask, Trust Wallet, Coinbase Wallet, etc.)")
+      setShowWalletSelector(false)
 
-      await window.ethereum.request({ method: "eth_requestAccounts" })
-      const p = new ethers.BrowserProvider(window.ethereum)
+      await provider.request({ method: "eth_requestAccounts" })
+      const p = new ethers.BrowserProvider(provider)
       const s = await p.getSigner()
       const addr = await s.getAddress()
 
@@ -110,6 +164,11 @@ export default function AppPage() {
       console.error("[v0] Connection error:", e)
       setError(e.message || String(e))
     }
+  }
+
+  // Keep the old connect function for backward compatibility
+  async function connect() {
+    await initiateConnection()
   }
 
   async function switchNetwork() {
@@ -486,6 +545,33 @@ export default function AppPage() {
       <div className="matrix-overlay" />
       <div className="relative z-10">
         <Header account={account} connect={connect} disconnect={() => setAccount(null)} />
+
+        {showWalletSelector && (
+          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div className="bg-gray-900 border border-emerald-500/30 rounded-xl p-6 max-w-md w-full">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-xl font-bold text-emerald-300">Select Wallet</h3>
+                <button onClick={() => setShowWalletSelector(false)} className="text-gray-400 hover:text-white">
+                  ✕
+                </button>
+              </div>
+              <p className="text-sm text-gray-400 mb-4">Multiple wallets detected. Choose which one to connect:</p>
+              <div className="space-y-2">
+                {availableWallets.map((wallet, index) => (
+                  <button
+                    key={index}
+                    onClick={() => connectWithProvider(wallet.provider)}
+                    className="w-full px-4 py-3 bg-gray-800 hover:bg-gray-700 border border-emerald-500/20 hover:border-emerald-500/40 rounded-lg text-left transition-all"
+                  >
+                    <div className="font-medium text-white">{wallet.name}</div>
+                    <div className="text-xs text-gray-400 mt-1">Click to connect</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
         <main className="max-w-5xl mx-auto p-6">
           {!account && (
             <div className="bg-gradient-to-br from-emerald-900/30 to-teal-900/30 backdrop-blur-sm p-8 rounded-xl mb-6 border border-emerald-500/40 shadow-lg text-center">
