@@ -248,8 +248,8 @@ const ERC20_ABI = [
 ]
 
 export function getContracts(signerOrProvider: any) {
-  const matrixAddr = process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS
-  const usdtAddr = process.env.NEXT_PUBLIC_USDT_ADDRESS
+  const matrixAddr = process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS || "0x253757291c21D6825b4b19f9d89e52c1c1B97A5c"
+  const usdtAddr = process.env.NEXT_PUBLIC_USDT_ADDRESS || "0x337610d27c682E347C9cD60BD4b3b107C9d34dDd"
 
   if (!matrixAddr || !usdtAddr) {
     throw new Error(
