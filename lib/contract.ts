@@ -309,16 +309,10 @@ const ERC20_ABI = [
 ]
 
 export function getContracts(signerOrProvider: any) {
-  const matrixAddr = process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS || "0x57d3D6B98b121F5Eae8ddE5400b31135f487908f"
-  const usdtAddr = process.env.NEXT_PUBLIC_USDT_ADDRESS || "0x337610d27c682E347C9cD60BD4b3b107C9d34dDd"
+  const matrixAddr = "0x57d3D6B98b121F5Eae8ddE5400b31135f487908f"
+  const usdtAddr = "0x337610d27c682E347C9cD60BD4b3b107C9d34dDd"
 
-  if (!matrixAddr || !usdtAddr) {
-    throw new Error(
-      "Contract addresses not configured. Please set NEXT_PUBLIC_MATRIXAI_ADDRESS and NEXT_PUBLIC_USDT_ADDRESS in environment variables.",
-    )
-  }
-
-  console.log("[v0] Contract addresses:", { matrixAddr, usdtAddr })
+  console.log("[v0] Using hardcoded contract addresses:", { matrixAddr, usdtAddr })
 
   const matrix = new ethers.Contract(matrixAddr, MATRIXAI_ABI, signerOrProvider)
   const usdt = new ethers.Contract(usdtAddr, ERC20_ABI, signerOrProvider)
