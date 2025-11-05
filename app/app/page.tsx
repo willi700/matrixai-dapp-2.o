@@ -25,6 +25,7 @@ export default function AppPage() {
     botAccess: false,
   })
   const [botPrice, setBotPrice] = useState("0")
+  const [minDeposit, setMinDeposit] = useState("0")
   const [isOwner, setIsOwner] = useState(false)
   // const [botCount, setBotCount] = useState(0)
   const [walletBalance, setWalletBalance] = useState("0")
@@ -162,14 +163,21 @@ export default function AppPage() {
 
       try {
         console.log("[v0] Attempting to call contract functions...")
-        const [bp, adminWallet, paused] = await Promise.all([mat.botPrice(), mat.adminWallet(), mat.paused()])
+        const [bp, md, ownerAddr, paused] = await Promise.all([
+          mat.botPrice(),
+          mat.minDeposit(),
+          mat.owner(),
+          mat.paused(),
+        ])
         console.log("[v0] Contract calls successful!")
         console.log("[v0] Bot price:", ethers.formatUnits(bp, 18))
-        console.log("[v0] Admin wallet:", adminWallet)
+        console.log("[v0] Min deposit:", ethers.formatUnits(md, 18))
+        console.log("[v0] Owner:", ownerAddr)
         console.log("[v0] Paused:", paused)
 
         setBotPrice(fromUnits(bp))
-        setIsOwner(adminWallet.toLowerCase() === addr.toLowerCase())
+        setMinDeposit(fromUnits(md))
+        setIsOwner(ownerAddr.toLowerCase() === addr.toLowerCase())
         setIsPaused(paused)
       } catch (contractError: any) {
         console.error("[v0] Contract call error:", contractError)
@@ -253,7 +261,7 @@ export default function AppPage() {
 
   async function refreshUser(mat: any, addr: string) {
     try {
-      const [balance, refPending, lastClaim, depositTime, dailyRate, usdtBalance, refCount, userRefCode] =
+      const [balance, refPending, lastClaim, depositTime, dailyRate, usdtBalance, refCount, userRefCode, hasBot] =
         await Promise.all([
           mat.depositBalance(addr),
           mat.referralPending(addr),
@@ -263,6 +271,7 @@ export default function AppPage() {
           usdt.balanceOf(addr),
           mat.referralCount(addr),
           mat.referralCodeOf(addr),
+          mat.hasFreeBot(addr),
         ])
 
       // setBotCount(Number(userBotsCount))
@@ -291,7 +300,7 @@ export default function AppPage() {
         withdrawableStakeProfit: accruedProfit,
         pendingReferral: fromUnits(refPending),
         lockEnd: lockEnd,
-        botAccess: false,
+        botAccess: hasBot,
       })
     } catch (e) {
       console.error(e)
@@ -768,10 +777,11 @@ export default function AppPage() {
                 <h3 className="text-lg font-semibold text-emerald-300">Your Staked Balance</h3>
                 <div className="flex items-center gap-3">
                   <span className="text-xs text-gray-400 bg-gray-800/50 px-3 py-1 rounded-full">0.55% Daily</span>
-                  {/* Removed botCount display as it's no longer used */}
-                  {/* <span className="text-xs text-emerald-400 bg-emerald-900/30 px-3 py-1 rounded-full border border-emerald-500/30">
-                    {botCount} AI Agent{botCount !== 1 ? "s" : ""}
-                  </span> */}
+                  <span
+                    className={`text-xs px-3 py-1 rounded-full border ${userInfo.botAccess ? "text-emerald-400 bg-emerald-900/30 border-emerald-500/30" : "text-gray-400 bg-gray-800/50 border-gray-700"}`}
+                  >
+                    {userInfo.botAccess ? "✓ AI Agent Active" : "No AI Agent"}
+                  </span>
                 </div>
               </div>
               <div className="grid md:grid-cols-4 gap-4">
@@ -1013,6 +1023,82 @@ export default function AppPage() {
                       Emergency Withdraw All
                     </button>
                     <p className="text-xs text-red-400">Withdraws all USDT and BNB from contract</p>
+                  </div>
+                </div>
+
+                {/* Set Bot Price */}
+                <div className="bg-gray-900/50 border border-gray-700/50 p-5 rounded-lg">
+                  <h4 className="text-sm font-medium text-gray-300 mb-3">Set Bot Price</h4>
+                  <div className="space-y-2">
+                    <div className="text-xs text-gray-400 mb-2">Current: {botPrice} USDT</div>
+                    <input
+                      placeholder="New bot price (USDT)"
+                      value={newBotPrice}
+                      onChange={(e) => setNewBotPrice(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-lg bg-gray-800/50 text-white border border-gray-700 focus:border-amber-500 focus:outline-none text-sm"
+                    />
+                    <button
+                      onClick={async () => {
+                        try {
+                          setError("")
+                          setStatus("")
+                          if (!newBotPrice || Number(newBotPrice) <= 0) {
+                            setError("Please enter a valid price")
+                            return
+                          }
+                          const priceInWei = ethers.parseUnits(String(newBotPrice), 18)
+                          const tx = await matrix.setBotPrice(priceInWei)
+                          setStatus("Updating bot price...")
+                          await tx.wait()
+                          setStatus("Bot price updated!")
+                          setBotPrice(newBotPrice)
+                          setNewBotPrice("")
+                        } catch (e: any) {
+                          setError(e.message || String(e))
+                        }
+                      }}
+                      className="w-full px-4 py-2.5 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition-colors text-sm"
+                    >
+                      Update Bot Price
+                    </button>
+                  </div>
+                </div>
+
+                {/* Set Min Deposit */}
+                <div className="bg-gray-900/50 border border-gray-700/50 p-5 rounded-lg">
+                  <h4 className="text-sm font-medium text-gray-300 mb-3">Set Min Deposit</h4>
+                  <div className="space-y-2">
+                    <div className="text-xs text-gray-400 mb-2">Current: {minDeposit} USDT</div>
+                    <input
+                      placeholder="New min deposit (USDT)"
+                      value={newMinDeposit}
+                      onChange={(e) => setNewMinDeposit(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-lg bg-gray-800/50 text-white border border-gray-700 focus:border-amber-500 focus:outline-none text-sm"
+                    />
+                    <button
+                      onClick={async () => {
+                        try {
+                          setError("")
+                          setStatus("")
+                          if (!newMinDeposit || Number(newMinDeposit) <= 0) {
+                            setError("Please enter a valid amount")
+                            return
+                          }
+                          const amt = ethers.parseUnits(String(newMinDeposit), 18)
+                          const tx = await matrix.setMinDeposit(amt)
+                          setStatus("Updating min deposit...")
+                          await tx.wait()
+                          setStatus("Min deposit updated!")
+                          setMinDeposit(newMinDeposit)
+                          setNewMinDeposit("")
+                        } catch (e: any) {
+                          setError(e.message || String(e))
+                        }
+                      }}
+                      className="w-full px-4 py-2.5 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition-colors text-sm"
+                    >
+                      Update Min Deposit
+                    </button>
                   </div>
                 </div>
               </div>
