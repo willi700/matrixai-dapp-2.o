@@ -659,6 +659,29 @@ export default function AppPage() {
       <div className="relative z-10">
         <Header account={account} connect={connect} disconnect={() => setAccount(null)} />
 
+        <div className="max-w-5xl mx-auto px-6 pt-4">
+          <div className="bg-blue-900/30 backdrop-blur-sm p-4 rounded-lg border border-blue-500/40 mb-4">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-blue-300 font-semibold text-sm">🔍 Contract Configuration:</span>
+            </div>
+            <div className="grid md:grid-cols-3 gap-3 text-xs font-mono">
+              <div>
+                <span className="text-gray-400">MatrixAI:</span>
+                <div className="text-blue-300 break-all">{process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS || "Not set"}</div>
+              </div>
+              <div>
+                <span className="text-gray-400">USDT:</span>
+                <div className="text-blue-300 break-all">{process.env.NEXT_PUBLIC_USDT_ADDRESS || "Not set"}</div>
+              </div>
+              <div>
+                <span className="text-gray-400">Chain ID:</span>
+                <div className="text-blue-300">{process.env.NEXT_PUBLIC_CHAIN_ID || "Not set"}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        {/* </CHANGE> */}
+
         {showWalletSelector && (
           <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
             <div className="bg-gray-900 border border-emerald-500/30 rounded-xl p-6 max-w-md w-full">
