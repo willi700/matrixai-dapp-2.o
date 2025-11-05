@@ -196,7 +196,13 @@ const MATRIXAI_ABI = [
     stateMutability: "nonpayable",
     type: "function",
   },
-  { inputs: [], name: "claimAdminEarnings", outputs: [], stateMutability: "nonpayable", type: "function" },
+  {
+    inputs: [],
+    name: "claimAdminEarnings",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
   { inputs: [], name: "claimProfit", outputs: [], stateMutability: "nonpayable", type: "function" },
   { inputs: [], name: "claimReferral", outputs: [], stateMutability: "nonpayable", type: "function" },
   {
@@ -238,17 +244,72 @@ const MATRIXAI_ABI = [
 ]
 
 const ERC20_ABI = [
-  "function allowance(address owner, address spender) view returns (uint256)",
-  "function approve(address spender, uint256 amount) returns (bool)",
-  "function balanceOf(address account) view returns (uint256)",
-  "function decimals() view returns (uint8)",
-  "function totalSupply() view returns (uint256)",
-  "function transfer(address recipient, uint256 amount) returns (bool)",
-  "function transferFrom(address sender, address recipient, uint256 amount) returns (bool)",
+  {
+    inputs: [
+      { internalType: "address", name: "owner_", type: "address" },
+      { internalType: "address", name: "spender", type: "address" },
+    ],
+    name: "allowance",
+    outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [
+      { internalType: "address", name: "spender", type: "address" },
+      { internalType: "uint256", name: "amount", type: "uint256" },
+    ],
+    name: "approve",
+    outputs: [{ internalType: "bool", name: "", type: "bool" }],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [{ internalType: "address", name: "account", type: "address" }],
+    name: "balanceOf",
+    outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [],
+    name: "decimals",
+    outputs: [{ internalType: "uint8", name: "", type: "uint8" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [],
+    name: "totalSupply",
+    outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [
+      { internalType: "address", name: "recipient", type: "address" },
+      { internalType: "uint256", name: "amount", type: "uint256" },
+    ],
+    name: "transfer",
+    outputs: [{ internalType: "bool", name: "", type: "bool" }],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [
+      { internalType: "address", name: "sender", type: "address" },
+      { internalType: "address", name: "recipient", type: "address" },
+      { internalType: "uint256", name: "amount", type: "uint256" },
+    ],
+    name: "transferFrom",
+    outputs: [{ internalType: "bool", name: "", type: "bool" }],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
 ]
 
 export function getContracts(signerOrProvider: any) {
-  const matrixAddr = process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS || "0x253757291c21D6825b4b19f9d89e52c1c1B97A5c"
+  const matrixAddr = process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS || "0x57d3D6B98b121F5Eae8ddE5400b31135f487908f"
   const usdtAddr = process.env.NEXT_PUBLIC_USDT_ADDRESS || "0x337610d27c682E347C9cD60BD4b3b107C9d34dDd"
 
   if (!matrixAddr || !usdtAddr) {
