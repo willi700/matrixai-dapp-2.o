@@ -25,7 +25,6 @@ export default function AppPage() {
     botAccess: false,
   })
   const [botPrice, setBotPrice] = useState("0")
-  const [minDeposit, setMinDeposit] = useState("0")
   const [isOwner, setIsOwner] = useState(false)
   // const [botCount, setBotCount] = useState(0)
   const [walletBalance, setWalletBalance] = useState("0")
@@ -163,20 +162,13 @@ export default function AppPage() {
 
       try {
         console.log("[v0] Attempting to call contract functions...")
-        const [bp, md, adminWallet, paused] = await Promise.all([
-          mat.botPrice(),
-          mat.minDeposit(),
-          mat.adminWallet(),
-          mat.paused(),
-        ])
+        const [bp, adminWallet, paused] = await Promise.all([mat.botPrice(), mat.adminWallet(), mat.paused()])
         console.log("[v0] Contract calls successful!")
         console.log("[v0] Bot price:", ethers.formatUnits(bp, 18))
-        console.log("[v0] Min deposit:", ethers.formatUnits(md, 18))
         console.log("[v0] Admin wallet:", adminWallet)
         console.log("[v0] Paused:", paused)
 
         setBotPrice(fromUnits(bp))
-        setMinDeposit(fromUnits(md))
         setIsOwner(adminWallet.toLowerCase() === addr.toLowerCase())
         setIsPaused(paused)
       } catch (contractError: any) {
@@ -197,7 +189,6 @@ export default function AppPage() {
 
         setError(errorMsg)
         setBotPrice("0")
-        setMinDeposit("0")
         setIsOwner(false)
         return
       }
@@ -496,7 +487,6 @@ export default function AppPage() {
   //     setStatus("Updating minimum deposit...")
   //     await tx.wait()
   //     setStatus("Minimum deposit updated!")
-  //     setMinDeposit(newMinDeposit)
   //     setNewMinDeposit("")
   //   } catch (e: any) {
   //     setError(e.message || String(e))
