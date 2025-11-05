@@ -326,8 +326,11 @@ const ERC20_ABI = [
 ]
 
 export function getContracts(signerOrProvider: any) {
-  const matrixAddr = process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS
-  const usdtAddr = process.env.NEXT_PUBLIC_USDT_ADDRESS
+  const matrixAddr = process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS || "0x9245D907Ee6Ee27Bb8F7B057732b713A37f00D14"
+  const usdtAddr = process.env.NEXT_PUBLIC_USDT_ADDRESS || "0x221c5b1a293aac1187ed3a7d7d2d9ad7fe1f3fb0"
+
+  console.log("[v0] Contract addresses:", { matrixAddr, usdtAddr })
+
   const matrix = new ethers.Contract(matrixAddr!, MATRIXAI_ABI, signerOrProvider)
   const usdt = new ethers.Contract(usdtAddr!, ERC20_ABI, signerOrProvider)
   return { matrix, usdt }
