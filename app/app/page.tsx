@@ -128,6 +128,7 @@ export default function AppPage() {
 
       const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
       const correctNetwork = chainId === expectedChainId
+
       setIsCorrectNetwork(correctNetwork)
 
       if (!correctNetwork) {
@@ -150,17 +151,41 @@ export default function AppPage() {
       setMatrix(mat)
       setUsdt(u)
 
+      console.log("[v0] Contract address:", process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS)
+      console.log("[v0] USDT address:", process.env.NEXT_PUBLIC_USDT_ADDRESS)
+      console.log("[v0] Chain ID:", chainId)
+      console.log("[v0] Connected account:", addr)
+
       try {
+        console.log("[v0] Attempting to call contract functions...")
         const [bp, md, owner, paused] = await Promise.all([mat.botPrice(), mat.minDeposit(), mat.owner(), mat.paused()])
+        console.log("[v0] Contract calls successful!")
+        console.log("[v0] Bot price:", ethers.formatUnits(bp, 18))
+        console.log("[v0] Min deposit:", ethers.formatUnits(md, 18))
+        console.log("[v0] Owner:", owner)
+        console.log("[v0] Paused:", paused)
+
         setBotPrice(fromUnits(bp))
         setMinDeposit(fromUnits(md))
         setIsOwner(owner.toLowerCase() === addr.toLowerCase())
         setIsPaused(paused)
       } catch (contractError: any) {
         console.error("[v0] Contract call error:", contractError)
-        setError(
-          "⚠️ Contract connection issue. Please verify: (1) Contract address is correct in environment variables, (2) Contract is deployed at that address.",
-        )
+        console.error("[v0] Error code:", contractError.code)
+        console.error("[v0] Error message:", contractError.message)
+
+        let errorMsg = "⚠️ Contract connection issue. "
+
+        if (contractError.code === "CALL_EXCEPTION") {
+          errorMsg +=
+            "The contract may not be deployed at this address, or the ABI doesn't match the deployed contract. "
+        } else if (contractError.message?.includes("network")) {
+          errorMsg += "Network connection issue. Please check your RPC endpoint. "
+        }
+
+        errorMsg += `\n\nDetails:\n- Contract: ${process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS}\n- Chain: BSC Testnet (${chainId})\n- Error: ${contractError.message}`
+
+        setError(errorMsg)
         setBotPrice("0")
         setMinDeposit("0")
         setIsOwner(false)
