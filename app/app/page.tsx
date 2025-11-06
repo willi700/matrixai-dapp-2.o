@@ -17,6 +17,8 @@ export default function AppPage() {
   const [account, setAccount] = useState<string | null>(null)
   const [matrix, setMatrix] = useState<any>(null)
   const [usdt, setUsdt] = useState<any>(null)
+  const [matrixAddress, setMatrixAddress] = useState<string>("")
+  const [usdtAddress, setUsdtAddress] = useState<string>("")
   const [userInfo, setUserInfo] = useState<UserInfo>({
     stakeAmount: "0",
     withdrawableStakeProfit: "0",
@@ -152,8 +154,14 @@ export default function AppPage() {
       setMatrix(mat)
       setUsdt(u)
 
-      console.log("[v0] Contract address:", process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS)
-      console.log("[v0] USDT address:", process.env.NEXT_PUBLIC_USDT_ADDRESS)
+      // Store the actual contract addresses being used
+      const actualMatrixAddr = await mat.getAddress()
+      const actualUsdtAddr = await u.getAddress()
+      setMatrixAddress(actualMatrixAddr)
+      setUsdtAddress(actualUsdtAddr)
+
+      console.log("[v0] Contract address:", actualMatrixAddr)
+      console.log("[v0] USDT address:", actualUsdtAddr)
       console.log("[v0] Chain ID:", chainId)
       console.log("[v0] Connected account:", addr)
 
@@ -306,14 +314,14 @@ export default function AppPage() {
   async function approveIfNeeded(amount: bigint) {
     try {
       // Get current allowance
-      const allowance = await usdt.allowance(account, process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS)
+      const allowance = await usdt.allowance(account, matrixAddress)
       console.log("[v0] Current USDT allowance:", ethers.formatUnits(allowance, 18))
       console.log("[v0] Required amount:", ethers.formatUnits(amount, 18))
 
       // Approve if insufficient
       if (BigInt(allowance) < BigInt(amount)) {
         setStatus("Step 1/2: Approving USDT for MatrixAI...")
-        const tx = await usdt.approve(process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS, ethers.MaxUint256)
+        const tx = await usdt.approve(matrixAddress, ethers.MaxUint256)
         await tx.wait()
         setStatus("✓ Step 1 complete: Approval successful!")
       } else {
@@ -330,14 +338,23 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
+
+      console.log("[v0] Deposit - Contract address:", await matrix.getAddress())
+      console.log("[v0] Deposit - Amount:", depositAmount, "USDT")
+
       const amt = ethers.parseUnits(String(depositAmount), 18)
+      console.log("[v0] Deposit - Amount in wei:", amt.toString())
+
       await approveIfNeeded(amt)
+
+      console.log("[v0] Deposit - Calling matrix.deposit()...")
       const tx = await matrix.deposit(amt)
       setStatus("Depositing...")
       await tx.wait()
       setStatus("Deposit successful")
       await refreshUser(matrix, account!)
     } catch (e: any) {
+      console.error("[v0] Deposit error:", e)
       setError(e.message || String(e))
     }
   }
@@ -346,8 +363,12 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
+
+      console.log("[v0] BuyBot - Contract address:", await matrix.getAddress())
+
       const price = await matrix.botPrice()
       console.log("[v0] AI Agent price:", ethers.formatUnits(price, 18), "USDT")
+      console.log("[v0] AI Agent price in wei:", price.toString())
 
       const balance = await usdt.balanceOf(account)
       console.log("[v0] Your USDT balance:", ethers.formatUnits(balance, 18), "USDT")
@@ -362,6 +383,7 @@ export default function AppPage() {
 
       const refCode = referralCode || ""
 
+      console.log("[v0] BuyBot - Calling matrix.buyBot() with refCode:", refCode)
       setStatus("Step 2/2: Buying AI Agent... (confirm in wallet)")
       const tx = await matrix.buyBot(refCode)
       setStatus("Step 2/2: Waiting for transaction confirmation...")
@@ -534,15 +556,15 @@ export default function AppPage() {
             <div className="grid md:grid-cols-3 gap-3 text-xs font-mono">
               <div>
                 <span className="text-gray-400">MatrixAI:</span>
-                <div className="text-blue-300 break-all">{process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS || "Not set"}</div>
+                <div className="text-blue-300 break-all">{matrixAddress || "Not connected"}</div>
               </div>
               <div>
                 <span className="text-gray-400">USDT:</span>
-                <div className="text-blue-300 break-all">{process.env.NEXT_PUBLIC_USDT_ADDRESS || "Not set"}</div>
+                <div className="text-blue-300 break-all">{usdtAddress || "Not connected"}</div>
               </div>
               <div>
                 <span className="text-gray-400">Chain ID:</span>
-                <div className="text-blue-300">{process.env.NEXT_PUBLIC_CHAIN_ID || "Not set"}</div>
+                <div className="text-blue-300">{currentChainId || "Not connected"}</div>
               </div>
             </div>
           </div>
