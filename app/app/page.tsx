@@ -541,6 +541,22 @@ export default function AppPage() {
     }
   }
 
+  async function generateReferralCode() {
+    try {
+      setError("")
+      setStatus("")
+      setStatus("Generating your referral code...")
+      const tx = await matrix.buyBot("")
+      await tx.wait()
+      setStatus("✓ Referral code generated successfully!")
+      await refreshUser(matrix, account!)
+    } catch (e: any) {
+      console.error("[v0] Generate referral code error:", e)
+      setError(e.message || String(e))
+      setStatus("")
+    }
+  }
+
   return (
     <div className="relative min-h-screen">
       <div className="matrix-rain" />
@@ -714,6 +730,18 @@ export default function AppPage() {
                       className="px-3 py-2 bg-emerald-600/80 hover:bg-emerald-700 rounded text-xs whitespace-nowrap"
                     >
                       Copy Link
+                    </button>
+                  </div>
+                ) : userInfo.botAccess ? (
+                  <div className="space-y-2">
+                    <div className="text-sm text-amber-400 bg-amber-900/20 border border-amber-500/30 rounded px-3 py-2">
+                      ℹ️ You have an AI Agent but no referral code yet. Click below to generate your code.
+                    </div>
+                    <button
+                      onClick={generateReferralCode}
+                      className="w-full px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors text-sm"
+                    >
+                      Generate Referral Code
                     </button>
                   </div>
                 ) : (
