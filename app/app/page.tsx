@@ -45,20 +45,16 @@ export default function AppPage() {
   const [isCorrectNetwork, setIsCorrectNetwork] = useState(true)
   const [showWalletSelector, setShowWalletSelector] = useState(false)
   const [availableWallets, setAvailableWallets] = useState<Array<{ name: string; provider: any }>>([])
-
-  // Removed unused state variables
-  // const [newAdminWallet, setNewAdminWallet] = useState("")
-  const [newMinDeposit, setNewMinDeposit] = useState("")
+  const [freeBotAddress, setFreeBotAddress] = useState("")
+  const [hasFreeBot, setHasFreeBot] = useState<boolean | null>(null)
   // Removed unused state variables
   // const [newLockDuration, setNewLockDuration] = useState("")
   // const [newDailyRate, setNewDailyRate] = useState("")
   // const [newCommunityPoolBp, setNewCommunityPoolBp] = useState("")
-  const [freeBotAddress, setFreeBotAddress] = useState("")
-  // Removed unused state variables
-  // const [topUpAmount, setTopUpAmount] = useState("")
   const [emergencyWithdrawAddress, setEmergencyWithdrawAddress] = useState("")
   const [isPaused, setIsPaused] = useState(false)
   const [userReferralCode, setUserReferralCode] = useState("")
+  const [newMinDeposit, setNewMinDeposit] = useState("0") // Declare newMinDeposit
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -308,19 +304,25 @@ export default function AppPage() {
   }
 
   async function approveIfNeeded(amount: bigint) {
-    const allowance = await usdt.allowance(account, process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS)
-    console.log("[v0] Current allowance:", ethers.formatUnits(allowance, 18), "USDT")
-    console.log("[v0] Required amount:", ethers.formatUnits(amount, 18), "USDT")
+    try {
+      // Get current allowance
+      const allowance = await usdt.allowance(account, process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS)
+      console.log("[v0] Current USDT allowance:", ethers.formatUnits(allowance, 18))
+      console.log("[v0] Required amount:", ethers.formatUnits(amount, 18))
 
-    if (BigInt(allowance) < BigInt(amount)) {
-      setStatus("Step 1/2: Approving USDT spend... (confirm in wallet)")
-      const tx = await usdt.approve(process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS, amount)
-      setStatus("Step 1/2: Waiting for approval confirmation...")
-      await tx.wait()
-      setStatus("Step 1/2: USDT approved ✓")
-      await new Promise((resolve) => setTimeout(resolve, 2000))
-    } else {
-      console.log("[v0] Sufficient allowance already exists")
+      // Approve if insufficient
+      if (BigInt(allowance) < BigInt(amount)) {
+        setStatus("Step 1/2: Approving USDT for MatrixAI...")
+        const tx = await usdt.approve(process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS, ethers.MaxUint256)
+        await tx.wait()
+        setStatus("✓ Step 1 complete: Approval successful!")
+      } else {
+        console.log("[v0] Sufficient allowance, skipping approval")
+      }
+    } catch (err: any) {
+      console.error("[v0] approveIfNeeded error:", err)
+      setError(err.message || String(err))
+      throw err
     }
   }
 
@@ -401,36 +403,6 @@ export default function AppPage() {
     }
   }
 
-  // Removed unused functions
-  // async function withdrawForInvestment() {
-  //   try {
-  //     setError("")
-  //     setStatus("")
-  //     const amt = ethers.parseUnits(String(withdrawAmount), 18)
-  //     const tx = await matrix.withdrawForInvestment(amt, investDest)
-  //     setStatus("Withdrawing...")
-  //     await tx.wait()
-  //     setStatus("Withdraw done")
-  //   } catch (e: any) {
-  //     setError(e.message || String(e))
-  //   }
-  // }
-
-  // async function depositReturn() {
-  //   try {
-  //     setError("")
-  //     setStatus("")
-  //     const amt = ethers.parseUnits(String(publishTotal), 18)
-  //     await approveIfNeeded(amt)
-  //     const tx = await matrix.depositReturn(amt)
-  //     setStatus("Returning...")
-  //     await tx.wait()
-  //     setStatus("Return done")
-  //   } catch (e: any) {
-  //     setError(e.message || String(e))
-  //   }
-  // }
-
   async function claimAdminEarnings() {
     try {
       setError("")
@@ -444,117 +416,22 @@ export default function AppPage() {
     }
   }
 
-  // Removed unused functions
-  // async function updateBotPrice() {
-  //   try {
-  //     setError("")
-  //     setStatus("")
-  //     if (!newBotPrice || Number(newBotPrice) <= 0) {
-  //       setError("Please enter a valid price")
-  //       return
-  //     }
-  //     const priceInWei = ethers.parseUnits(String(newBotPrice), 18)
-  //     const tx = await matrix.setBotPrice(priceInWei)
-  //     setStatus("Updating AI Agent price...")
-  //     await tx.wait()
-  //     setStatus("Price updated successfully!")
-  //     setBotPrice(newBotPrice)
-  //     setNewBotPrice("")
-  //   } catch (e: any) {
-  //     setError(e.message || String(e))
-  //   }
-  // }
+  async function checkHasFreeBot() {
+    try {
+      setError("")
+      setHasFreeBot(null)
 
-  // async function updateAdminWallet() {
-  //   try {
-  //     setError("")
-  //     setStatus("")
-  //     if (!newAdminWallet || !ethers.isAddress(newAdminWallet)) {
-  //       setError("Please enter a valid address")
-  //       return
-  //     }
-  //     const tx = await matrix.setAdminWallet(newAdminWallet)
-  //     setStatus("Updating admin wallet...")
-  //     await tx.wait()
-  //     setStatus("Admin wallet updated!")
-  //     setNewAdminWallet("")
-  //   } catch (e: any) {
-  //     setError(e.message || String(e))
-  //   }
-  // }
+      if (!freeBotAddress || !ethers.isAddress(freeBotAddress)) {
+        setError("Please enter a valid address")
+        return
+      }
 
-  // async function updateMinDeposit() {
-  //   try {
-  //     setError("")
-  //     setStatus("")
-  //     if (!newMinDeposit || Number(newMinDeposit) <= 0) {
-  //       setError("Please enter a valid amount")
-  //       return
-  //     }
-  //     const amt = ethers.parseUnits(String(newMinDeposit), 18)
-  //     const tx = await matrix.setMinDeposit(amt)
-  //     setStatus("Updating minimum deposit...")
-  //     await tx.wait()
-  //     setStatus("Minimum deposit updated!")
-  //     setNewMinDeposit("")
-  //   } catch (e: any) {
-  //     setError(e.message || String(e))
-  //   }
-  // }
-
-  // async function updateLockDuration() {
-  //   try {
-  //     setError("")
-  //     setStatus("")
-  //     if (!newLockDuration || Number(newLockDuration) <= 0) {
-  //       setError("Please enter a valid duration in seconds")
-  //       return
-  //     }
-  //     const tx = await matrix.setLockDuration(Number(newLockDuration))
-  //     setStatus("Updating lock duration...")
-  //     await tx.wait()
-  //     setStatus("Lock duration updated!")
-  //     setNewLockDuration("")
-  //   } catch (e: any) {
-  //     setError(e.message || String(e))
-  //   }
-  // }
-
-  // async function updateDailyRate() {
-  //   try {
-  //     setError("")
-  //     setStatus("")
-  //     if (!newDailyRate || Number(newDailyRate) <= 0) {
-  //       setError("Please enter a valid rate in basis points")
-  //       return
-  //     }
-  //     const tx = await matrix.setDailyRateBp(Number(newDailyRate))
-  //     setStatus("Updating daily rate...")
-  //     await tx.wait()
-  //     setStatus("Daily rate updated!")
-  //     setNewDailyRate("")
-  //   } catch (e: any) {
-  //     setError(e.message || String(e))
-  //   }
-  // }
-
-  // async function updateCommunityPoolBp() {
-  //   try {
-  //     setError("")
-  //     setStatus("")
-  //     if (!newCommunityPoolBp || Number(newCommunityPoolBp) <= 0) {
-  //       setError("Please enter a valid rate in basis points")
-  //       return
-  //     }
-  //     const tx = await matrix.setCommunityPoolBp(Number(newCommunityPoolBp))
-  //     setStatus("Updating community pool rate...")
-  //     await tx.wait()
-  //     setStatus("Community pool rate updated!")
-  //     setNewCommunityPoolBp("")
-  //   } catch (e: any) {
-  //     setError(e.message || String(e))
-  //   }
-  // }
+      const result = await matrix.hasFreeBot(freeBotAddress)
+      setHasFreeBot(result)
+    } catch (e: any) {
+      setError(e.message || String(e))
+    }
+  }
 
   async function giveFreeBotToUser() {
     try {
@@ -564,62 +441,15 @@ export default function AppPage() {
         setError("Please enter a valid address")
         return
       }
-      const tx = await matrix.giveFreeBot(freeBotAddress)
       setStatus("Giving free bot...")
+      const tx = await matrix.giveFreeBot(freeBotAddress)
       await tx.wait()
-      setStatus("Free bot given successfully!")
+      setStatus("✅ Free bot given successfully!")
+      setHasFreeBot(true)
       setFreeBotAddress("")
     } catch (e: any) {
       setError(e.message || String(e))
-    }
-  }
-
-  // Removed unused function
-  // async function adminTopUpContract() {
-  //   try {
-  //     setError("")
-  //     setStatus("")
-  //     if (!topUpAmount || Number(topUpAmount) <= 0) {
-  //       setError("Please enter a valid amount")
-  //       return
-  //     }
-  //     const amt = ethers.parseUnits(String(topUpAmount), 18)
-  //     await approveIfNeeded(amt)
-  //     const tx = await matrix.adminTopUp(amt)
-  //     setStatus("Topping up contract...")
-  //     await tx.wait()
-  //     setStatus("Contract topped up!")
-  //     setTopUpAmount("")
-  //   } catch (e: any) {
-  //     setError(e.message || String(e))
-  //   }
-  // }
-
-  async function pauseContract() {
-    try {
-      setError("")
       setStatus("")
-      const tx = await matrix.pauseContract()
-      setStatus("Pausing contract...")
-      await tx.wait()
-      setStatus("Contract paused!")
-      setIsPaused(true)
-    } catch (e: any) {
-      setError(e.message || String(e))
-    }
-  }
-
-  async function resumeContract() {
-    try {
-      setError("")
-      setStatus("")
-      const tx = await matrix.resumeContract()
-      setStatus("Resuming contract...")
-      await tx.wait()
-      setStatus("Contract resumed!")
-      setIsPaused(false)
-    } catch (e: any) {
-      setError(e.message || String(e))
     }
   }
 
@@ -661,6 +491,34 @@ export default function AppPage() {
     }
   }
 
+  async function pauseContract() {
+    try {
+      setError("")
+      setStatus("")
+      const tx = await matrix.pauseContract()
+      setStatus("Pausing contract...")
+      await tx.wait()
+      setStatus("Contract paused!")
+      setIsPaused(true)
+    } catch (e: any) {
+      setError(e.message || String(e))
+    }
+  }
+
+  async function resumeContract() {
+    try {
+      setError("")
+      setStatus("")
+      const tx = await matrix.resumeContract()
+      setStatus("Resuming contract...")
+      await tx.wait()
+      setStatus("Contract resumed!")
+      setIsPaused(false)
+    } catch (e: any) {
+      setError(e.message || String(e))
+    }
+  }
+
   return (
     <div className="relative min-h-screen">
       <div className="matrix-rain" />
@@ -689,7 +547,6 @@ export default function AppPage() {
             </div>
           </div>
         </div>
-        {/* </CHANGE> */}
 
         {showWalletSelector && (
           <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -770,7 +627,6 @@ export default function AppPage() {
             </div>
           )}
 
-          {/* Only show the staked balance section if the user is the owner. Otherwise, show the "Welcome" message for new users. */}
           {account && isOwner && (
             <div className="bg-gradient-to-br from-emerald-900/30 to-teal-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-emerald-500/40 shadow-lg">
               <div className="flex items-center justify-between mb-4">
@@ -852,7 +708,6 @@ export default function AppPage() {
             </div>
           )}
 
-          {/* Only show the welcome message if the user is not the owner and doesn't have an AI agent */}
           {account && !isOwner && (
             <div className="bg-gradient-to-br from-blue-900/30 to-indigo-900/30 backdrop-blur-sm p-8 rounded-xl mb-6 border border-blue-500/40 shadow-lg text-center">
               <div className="text-5xl mb-4">🤖</div>
@@ -870,7 +725,6 @@ export default function AppPage() {
           )}
 
           <div className="grid md:grid-cols-3 gap-6 mt-4">
-            {/* Only show deposit/withdraw stake if the user is the owner */}
             {isOwner && (
               <div className="bg-gray-800 p-4 rounded">
                 <h4 className="text-sm text-gray-300">Staked</h4>
@@ -902,7 +756,6 @@ export default function AppPage() {
               </div>
             )}
 
-            {/* Adjusted the conditional rendering for the "AI Agent & Referral" section */}
             <div
               className={`bg-gray-800 p-4 rounded ${!isOwner ? "md:col-span-3 border-2 border-blue-500/50 shadow-lg shadow-blue-500/20" : ""}`}
             >
@@ -919,7 +772,6 @@ export default function AppPage() {
               <button onClick={buyBot} className="w-full mt-2 bg-blue-600 p-2 rounded hover:bg-blue-700">
                 Buy AI Agent
               </button>
-              {/* Only show "Claim Referral" button if the user is the owner */}
               {isOwner && (
                 <div className="mt-3">
                   <button onClick={claimReferral} className="w-full bg-indigo-600 p-2 rounded hover:bg-indigo-700">
@@ -929,7 +781,6 @@ export default function AppPage() {
               )}
             </div>
 
-            {/* Only show "Claim Profit" button if the user is the owner */}
             {isOwner && (
               <div className="bg-gray-800 p-4 rounded">
                 <h4 className="text-sm text-gray-300">Profit</h4>
@@ -949,7 +800,6 @@ export default function AppPage() {
               </div>
 
               <div className="grid md:grid-cols-2 gap-4">
-                {/* Contract Control */}
                 <div className="bg-gray-900/50 border border-gray-700/50 p-5 rounded-lg">
                   <h4 className="text-sm font-medium text-gray-300 mb-3">Contract Control</h4>
                   <div className="space-y-2">
@@ -976,26 +826,62 @@ export default function AppPage() {
                   </div>
                 </div>
 
-                {/* Give Free Bot */}
                 <div className="bg-gray-900/50 border border-gray-700/50 p-5 rounded-lg">
-                  <h4 className="text-sm font-medium text-gray-300 mb-3">Give Free Bot</h4>
-                  <div className="space-y-2">
+                  <h4 className="text-sm font-semibold text-gray-200 mb-3 flex items-center justify-between">
+                    <span>🎁 Give Free Bot</span>
+                    {status && status.includes("Free bot") && (
+                      <span
+                        className={`text-xs px-2 py-1 rounded-md ${
+                          status.includes("successfully")
+                            ? "bg-emerald-700/40 text-emerald-300"
+                            : "bg-amber-700/40 text-amber-300"
+                        }`}
+                      >
+                        {status}
+                      </span>
+                    )}
+                  </h4>
+                  <div className="space-y-3">
                     <input
-                      placeholder="User address"
+                      type="text"
+                      placeholder="Enter user address (0x...)"
                       value={freeBotAddress}
-                      onChange={(e) => setFreeBotAddress(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-lg bg-gray-800/50 text-white border border-gray-700 focus:border-amber-500 focus:outline-none text-sm font-mono"
+                      onChange={(e) => {
+                        setFreeBotAddress(e.target.value)
+                        setHasFreeBot(null)
+                      }}
+                      className="w-full px-4 py-2.5 rounded-lg bg-gray-800/70 text-gray-100 border border-gray-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none text-sm font-mono placeholder-gray-500 transition-all"
                     />
-                    <button
-                      onClick={giveFreeBotToUser}
-                      className="w-full px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors text-sm"
-                    >
-                      Give Free Bot
-                    </button>
+
+                    <div className="flex gap-2">
+                      <button
+                        onClick={checkHasFreeBot}
+                        className="w-1/2 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 rounded-lg font-medium transition-colors text-sm"
+                      >
+                        Check
+                      </button>
+
+                      <button
+                        onClick={giveFreeBotToUser}
+                        disabled={!ethers.isAddress(freeBotAddress)}
+                        className={`w-1/2 px-4 py-2.5 rounded-lg font-medium text-sm transition-all ${
+                          !ethers.isAddress(freeBotAddress)
+                            ? "bg-gray-700 cursor-not-allowed text-gray-400"
+                            : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                        }`}
+                      >
+                        Give Free Bot
+                      </button>
+                    </div>
+
+                    {hasFreeBot !== null && (
+                      <p className={`text-sm font-mono ${hasFreeBot ? "text-emerald-400" : "text-red-400"}`}>
+                        {hasFreeBot ? "✅ This address already has a free bot." : "❌ No free bot assigned yet."}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                {/* Claim Admin Earnings */}
                 <div className="bg-gray-900/50 border border-gray-700/50 p-5 rounded-lg">
                   <h4 className="text-sm font-medium text-gray-300 mb-3">Admin Earnings</h4>
                   <button
@@ -1006,7 +892,6 @@ export default function AppPage() {
                   </button>
                 </div>
 
-                {/* Emergency Withdraw */}
                 <div className="bg-gray-900/50 border border-red-700/50 p-5 rounded-lg">
                   <h4 className="text-sm font-medium text-red-300 mb-3">⚠️ Emergency Withdraw</h4>
                   <div className="space-y-2">
@@ -1026,7 +911,6 @@ export default function AppPage() {
                   </div>
                 </div>
 
-                {/* Set Bot Price */}
                 <div className="bg-gray-900/50 border border-gray-700/50 p-5 rounded-lg">
                   <h4 className="text-sm font-medium text-gray-300 mb-3">Set Bot Price</h4>
                   <div className="space-y-2">
@@ -1064,7 +948,6 @@ export default function AppPage() {
                   </div>
                 </div>
 
-                {/* Set Min Deposit */}
                 <div className="bg-gray-900/50 border border-gray-700/50 p-5 rounded-lg">
                   <h4 className="text-sm font-medium text-gray-300 mb-3">Set Min Deposit</h4>
                   <div className="space-y-2">
