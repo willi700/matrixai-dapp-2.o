@@ -57,6 +57,9 @@ export default function AppPage() {
   const [isPaused, setIsPaused] = useState(false)
   const [userReferralCode, setUserReferralCode] = useState("")
   const [newMinDeposit, setNewMinDeposit] = useState("0") // Declare newMinDeposit
+  const [investAmount, setInvestAmount] = useState("")
+  const [investRecipient, setInvestRecipient] = useState("")
+  const [returnAmount, setReturnAmount] = useState("")
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -345,6 +348,15 @@ export default function AppPage() {
       const amt = ethers.parseUnits(String(depositAmount), 18)
       console.log("[v0] Deposit - Amount in wei:", amt.toString())
 
+      const balance = await usdt.balanceOf(account)
+      console.log("[v0] Your USDT balance:", ethers.formatUnits(balance, 18), "USDT")
+
+      if (BigInt(balance) < BigInt(amt)) {
+        throw new Error(
+          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, 18)} USDT but trying to deposit ${depositAmount} USDT`,
+        )
+      }
+
       await approveIfNeeded(amt)
 
       console.log("[v0] Deposit - Calling matrix.deposit()...")
@@ -557,6 +569,55 @@ export default function AppPage() {
     }
   }
 
+  async function withdrawForInvestment() {
+    try {
+      setError("")
+      setStatus("")
+      if (!investAmount || Number(investAmount) <= 0) {
+        setError("Please enter a valid amount")
+        return
+      }
+      if (!investRecipient || !ethers.isAddress(investRecipient)) {
+        setError("Please enter a valid recipient address")
+        return
+      }
+      const amt = ethers.parseUnits(String(investAmount), 18)
+      setStatus("Withdrawing for investment...")
+      const tx = await matrix.withdrawForInvestment(amt, investRecipient)
+      await tx.wait()
+      setStatus("✅ Funds withdrawn for investment successfully!")
+      setInvestAmount("")
+      setInvestRecipient("")
+    } catch (e: any) {
+      setError(e.message || String(e))
+      setStatus("")
+    }
+  }
+
+  async function depositReturnFunds() {
+    try {
+      setError("")
+      setStatus("")
+      if (!returnAmount || Number(returnAmount) <= 0) {
+        setError("Please enter a valid amount")
+        return
+      }
+      const amt = ethers.parseUnits(String(returnAmount), 18)
+
+      // Approve USDT first
+      await approveIfNeeded(amt)
+
+      setStatus("Returning investment funds...")
+      const tx = await matrix.depositReturn(amt)
+      await tx.wait()
+      setStatus("✅ Investment funds returned successfully!")
+      setReturnAmount("")
+    } catch (e: any) {
+      setError(e.message || String(e))
+      setStatus("")
+    }
+  }
+
   return (
     <div className="relative min-h-screen">
       <div className="matrix-rain" />
@@ -727,7 +788,7 @@ export default function AppPage() {
                           setTimeout(() => setStatus(""), 2000)
                         }
                       }}
-                      className="px-3 py-2 bg-emerald-600/80 hover:bg-emerald-700 rounded text-xs whitespace-nowrap"
+                      className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 rounded text-xs whitespace-nowrap"
                     >
                       Copy Link
                     </button>
@@ -1032,6 +1093,50 @@ export default function AppPage() {
                     >
                       Update Min Deposit
                     </button>
+                  </div>
+                </div>
+
+                <div className="bg-gray-900/50 border border-purple-700/50 p-5 rounded-lg">
+                  <h4 className="text-sm font-medium text-purple-300 mb-3">💼 Withdraw for Investment</h4>
+                  <div className="space-y-2">
+                    <input
+                      placeholder="Amount (USDT)"
+                      value={investAmount}
+                      onChange={(e) => setInvestAmount(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-lg bg-gray-800/50 text-white border border-purple-700 focus:border-purple-500 focus:outline-none text-sm"
+                    />
+                    <input
+                      placeholder="Recipient address (0x...)"
+                      value={investRecipient}
+                      onChange={(e) => setInvestRecipient(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-lg bg-gray-800/50 text-white border border-purple-700 focus:border-purple-500 focus:outline-none text-sm font-mono"
+                    />
+                    <button
+                      onClick={withdrawForInvestment}
+                      className="w-full px-4 py-2.5 bg-purple-600 hover:bg-purple-700 rounded-lg font-medium transition-colors text-sm"
+                    >
+                      Withdraw for Investment
+                    </button>
+                    <p className="text-xs text-purple-400">Withdraw contract funds for external investment</p>
+                  </div>
+                </div>
+
+                <div className="bg-gray-900/50 border border-teal-700/50 p-5 rounded-lg">
+                  <h4 className="text-sm font-medium text-teal-300 mb-3">💰 Return Investment Funds</h4>
+                  <div className="space-y-2">
+                    <input
+                      placeholder="Amount to return (USDT)"
+                      value={returnAmount}
+                      onChange={(e) => setReturnAmount(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-lg bg-gray-800/50 text-white border border-teal-700 focus:border-teal-500 focus:outline-none text-sm"
+                    />
+                    <button
+                      onClick={depositReturnFunds}
+                      className="w-full px-4 py-2.5 bg-teal-600 hover:bg-teal-700 rounded-lg font-medium transition-colors text-sm"
+                    >
+                      Return Investment Funds
+                    </button>
+                    <p className="text-xs text-teal-400">Return invested funds back to the contract</p>
                   </div>
                 </div>
               </div>
