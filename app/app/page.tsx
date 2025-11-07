@@ -268,6 +268,8 @@ export default function AppPage() {
 
   async function refreshUser(mat: any, addr: string) {
     try {
+      console.log("[v0] refreshUser called for address:", addr)
+
       const [balance, refPending, lastClaim, depositTime, dailyRate, usdtBalance, refCount, userRefCode, hasBot] =
         await Promise.all([
           mat.depositBalance(addr),
@@ -281,7 +283,13 @@ export default function AppPage() {
           mat.hasFreeBot(addr),
         ])
 
-      // setBotCount(Number(userBotsCount))
+      console.log("[v0] Contract data fetched:")
+      console.log("  - Deposit balance:", ethers.formatUnits(balance, 18), "USDT")
+      console.log("  - Referral pending:", ethers.formatUnits(refPending, 18), "USDT")
+      console.log("  - Referral count:", Number(refCount))
+      console.log("  - User referral code:", userRefCode)
+      console.log("  - Has free bot:", hasBot)
+
       setWalletBalance(fromUnits(usdtBalance))
       setReferralCount(Number(refCount))
       setUserReferralCode(userRefCode)
@@ -297,20 +305,26 @@ export default function AppPage() {
         const denominator = BigInt(10000) * BigInt(86400)
         const profit = numerator / denominator
         accruedProfit = fromUnits(profit)
+        console.log("[v0] Calculated profit:", accruedProfit, "USDT")
       }
 
       const depositTimeNum = Number(depositTime)
       const lockEnd = depositTimeNum > 0 ? depositTimeNum + 180 * 24 * 60 * 60 : 0
 
-      setUserInfo({
+      const newUserInfo = {
         stakeAmount: fromUnits(balance),
         withdrawableStakeProfit: accruedProfit,
         pendingReferral: fromUnits(refPending),
         lockEnd: lockEnd,
         botAccess: hasBot,
-      })
+      }
+
+      console.log("[v0] Setting user info:", newUserInfo)
+      setUserInfo(newUserInfo)
+
+      console.log("[v0] refreshUser complete!")
     } catch (e) {
-      console.error(e)
+      console.error("[v0] refreshUser error:", e)
     }
   }
 
