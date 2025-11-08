@@ -765,31 +765,36 @@ export default function AppPage() {
           </div>
         </div>
 
-        {showWalletSelector && (
-          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div className="bg-gray-900 border border-emerald-500/30 rounded-xl p-6 max-w-md w-full">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-xl font-bold text-emerald-300">Select Wallet</h3>
-                <button onClick={() => setShowWalletSelector(false)} className="text-gray-400 hover:text-white">
-                  ✕
-                </button>
-              </div>
-              <p className="text-sm text-gray-400 mb-4">Multiple wallets detected. Choose which one to connect:</p>
-              <div className="space-y-2">
-                {availableWallets.map((wallet, index) => (
-                  <button
-                    key={index}
-                    onClick={() => connectWithProvider(wallet.provider)}
-                    className="w-full px-4 py-3 bg-gray-800 hover:bg-gray-700 border border-emerald-500/20 hover:border-emerald-500/40 rounded-lg text-left transition-all"
-                  >
-                    <div className="font-medium text-white">{wallet.name}</div>
-                    <div className="text-xs text-gray-400 mt-1">Click to connect</div>
-                  </button>
-                ))}
+        <div className="max-w-5xl mx-auto px-6 pb-4">
+          <div className="bg-gradient-to-br from-emerald-900/30 via-teal-900/30 to-blue-900/30 backdrop-blur-sm p-8 rounded-xl border border-emerald-500/40 shadow-lg">
+            <div className="text-center">
+              <h1 className="text-4xl md:text-5xl font-bold text-emerald-300 mb-4">
+                Autonomous Staking and Money Market
+              </h1>
+              <p className="text-lg text-gray-300 max-w-3xl mx-auto leading-relaxed">
+                Stake BEP20 USDT, let AI backed strategies and real world money market allocations work for you. Earn
+                daily yields, enjoy transparent on chain accounting, and participate in community rewards.
+              </p>
+              <div className="grid md:grid-cols-3 gap-4 mt-6">
+                <div className="bg-gray-900/40 border border-emerald-500/30 rounded-lg p-4">
+                  <div className="text-2xl mb-2">🤖</div>
+                  <div className="text-sm font-semibold text-emerald-300">AI-Powered Returns</div>
+                  <div className="text-xs text-gray-400 mt-1">0.55% daily yields</div>
+                </div>
+                <div className="bg-gray-900/40 border border-blue-500/30 rounded-lg p-4">
+                  <div className="text-2xl mb-2">🔗</div>
+                  <div className="text-sm font-semibold text-blue-300">Transparent On-Chain</div>
+                  <div className="text-xs text-gray-400 mt-1">Verifiable accounting</div>
+                </div>
+                <div className="bg-gray-900/40 border border-amber-500/30 rounded-lg p-4">
+                  <div className="text-2xl mb-2">💰</div>
+                  <div className="text-sm font-semibold text-amber-300">Community Rewards</div>
+                  <div className="text-xs text-gray-400 mt-1">50% referral earnings</div>
+                </div>
               </div>
             </div>
           </div>
-        )}
+        </div>
 
         <main className="max-w-5xl mx-auto p-6">
           {!account && (
