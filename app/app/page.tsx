@@ -71,6 +71,32 @@ export default function AppPage() {
     }
   }, [])
 
+  useEffect(() => {
+    const reconnectWallet = async () => {
+      const savedAddress = localStorage.getItem("connectedWallet")
+      const savedProvider = localStorage.getItem("connectedProvider")
+
+      if (savedAddress && typeof window !== "undefined" && window.ethereum) {
+        console.log("[v0] Found saved wallet, attempting to reconnect...")
+        try {
+          const accounts = await window.ethereum.request({ method: "eth_accounts" })
+          if (accounts && accounts.length > 0 && accounts[0].toLowerCase() === savedAddress.toLowerCase()) {
+            await connectWithProvider(window.ethereum)
+          } else {
+            localStorage.removeItem("connectedWallet")
+            localStorage.removeItem("connectedProvider")
+          }
+        } catch (e) {
+          console.error("[v0] Auto-reconnect failed:", e)
+          localStorage.removeItem("connectedWallet")
+          localStorage.removeItem("connectedProvider")
+        }
+      }
+    }
+
+    reconnectWallet()
+  }, [])
+
   function detectWallets() {
     const wallets: Array<{ name: string; provider: any }> = []
 
@@ -150,11 +176,19 @@ export default function AppPage() {
         return
       }
 
+      if (!accounts || accounts.length === 0) {
+        setError("No accounts found. Please unlock your wallet and try again.")
+        return
+      }
+
       console.log("[v0] Creating ethers provider...")
       const p = new ethers.BrowserProvider(provider)
       const s = await p.getSigner()
       const addr = await s.getAddress()
       console.log("[v0] Successfully connected to address:", addr)
+
+      localStorage.setItem("connectedWallet", addr)
+      localStorage.setItem("connectedProvider", "ethereum")
 
       const network = await p.getNetwork()
       const chainId = Number(network.chainId)
@@ -228,7 +262,7 @@ export default function AppPage() {
           errorMsg += "Network connection issue. Please check your RPC endpoint. "
         }
 
-        errorMsg += `\n\nDetails:\n- Contract: ${process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS}\n- Chain: BSC Testnet (${chainId})\n- Error: ${contractError.message}`
+        errorMsg += `\n\nDetails:\n- Contract: ${actualMatrixAddr}\n- Chain: BSC ${expectedChainId === 56 ? "Mainnet" : "Testnet"} (${chainId})\n- Error: ${contractError.message}`
 
         setError(errorMsg)
         setBotPrice("0")
