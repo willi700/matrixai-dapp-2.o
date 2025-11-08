@@ -60,6 +60,8 @@ export default function AppPage() {
   const [investAmount, setInvestAmount] = useState("")
   const [investRecipient, setInvestRecipient] = useState("")
   const [returnAmount, setReturnAmount] = useState("")
+  const [communityPoolBalance, setCommunityPoolBalance] = useState("0")
+  const [totalStaked, setTotalStaked] = useState("0")
 
   function formatBalance(value: string): string {
     const num = Number.parseFloat(value)
@@ -352,18 +354,38 @@ export default function AppPage() {
     try {
       console.log("[v0] refreshUser called for address:", addr)
 
-      const [balance, refPending, lastClaim, depositTime, dailyRate, usdtBalance, refCount, userRefCode, hasBot] =
-        await Promise.all([
-          mat.depositBalance(addr),
-          mat.referralPending(addr),
-          mat.lastProfitClaim(addr),
-          mat.depositTimestamp(addr),
-          mat.dailyRateBp(),
-          usdt.balanceOf(addr),
-          mat.referralCount(addr),
-          mat.referralCodeOf(addr),
-          mat.hasFreeBot(addr),
-        ])
+      const [
+        balance,
+        refPending,
+        lastClaim,
+        depositTime,
+        dailyRate,
+        usdtBalance,
+        refCount,
+        userRefCode,
+        hasBot,
+        platformTotalStaked,
+      ] = await Promise.all([
+        mat.depositBalance(addr),
+        mat.referralPending(addr),
+        mat.lastProfitClaim(addr),
+        mat.depositTimestamp(addr),
+        mat.dailyRateBp(),
+        usdt.balanceOf(addr),
+        mat.referralCount(addr),
+        mat.referralCodeOf(addr),
+        mat.hasFreeBot(addr),
+        mat.totalStaked(), // Fetch total platform staked amount
+      ])
+
+      setTotalStaked(fromUnits(platformTotalStaked))
+      console.log("[v0] Platform total staked:", ethers.formatUnits(platformTotalStaked, 18), "USDT")
+
+      if (isOwner) {
+        const communityPool = await mat.communityPoolBalance()
+        setCommunityPoolBalance(fromUnits(communityPool))
+        console.log("[v0] Community pool balance:", ethers.formatUnits(communityPool, 18), "USDT")
+      }
 
       console.log("[v0] Contract data fetched:")
       console.log("  - Deposit balance:", ethers.formatUnits(balance, 18), "USDT")
@@ -1005,11 +1027,69 @@ export default function AppPage() {
             )}
           </div>
 
+          {/* Added Platform Statistics section */}
+          {account && (
+            <div className="bg-gradient-to-br from-purple-900/30 to-pink-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-purple-500/40 shadow-lg">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-xl font-semibold text-purple-300 flex items-center gap-2">
+                  <span>📊</span>
+                  <span>Platform Statistics</span>
+                </h3>
+                <span className="text-xs text-gray-400 bg-gray-700/50 px-3 py-1 rounded-full">Live Data</span>
+              </div>
+              <div className="grid md:grid-cols-3 gap-4">
+                <div className="bg-gray-900/50 border border-purple-500/20 rounded-lg p-4">
+                  <div className="text-sm text-gray-400 mb-1">Total Value Locked</div>
+                  <div className="text-3xl font-bold text-purple-300">{formatBalance(totalStaked)}</div>
+                  <div className="text-sm text-purple-400 mt-1">USDT</div>
+                </div>
+                <div className="bg-gray-900/50 border border-pink-500/20 rounded-lg p-4">
+                  <div className="text-sm text-gray-400 mb-1">Your Referrals</div>
+                  <div className="text-3xl font-bold text-pink-300">{referralCount}</div>
+                  <div className="text-sm text-pink-400 mt-1">Active Users</div>
+                </div>
+                <div className="bg-gray-900/50 border border-emerald-500/20 rounded-lg p-4">
+                  <div className="text-sm text-gray-400 mb-1">Daily Return Rate</div>
+                  <div className="text-3xl font-bold text-emerald-300">0.55%</div>
+                  <div className="text-sm text-emerald-400 mt-1">Per Day</div>
+                </div>
+              </div>
+              <div className="mt-4 p-3 rounded-lg bg-purple-900/20 border border-purple-500/20">
+                <p className="text-xs text-gray-300 leading-relaxed">
+                  <span className="font-semibold text-purple-400">💡 Growing Community:</span> Join{" "}
+                  {formatBalance(totalStaked)} USDT worth of investments on the MatrixAI platform. Earn 0.55% daily
+                  returns on your stake plus 50% referral rewards!
+                </p>
+              </div>
+            </div>
+          )}
+
           {isOwner && (
             <section className="mt-8 bg-gray-800/50 backdrop-blur-sm p-6 rounded-lg border border-amber-500/30">
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-xl font-semibold text-amber-400">Admin Panel</h3>
                 <span className="text-xs text-gray-400 bg-gray-700/50 px-3 py-1 rounded-full">Owner Access</span>
+              </div>
+
+              <div className="bg-gradient-to-br from-teal-900/30 to-cyan-900/30 backdrop-blur-sm p-5 rounded-xl mb-6 border border-teal-500/40 shadow-lg">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="text-lg font-semibold text-teal-300 flex items-center gap-2">
+                    <span>🏦</span>
+                    <span>Community Pool Earnings</span>
+                  </h4>
+                  <span className="text-xs text-gray-400 bg-gray-700/50 px-3 py-1 rounded-full">2% from deposits</span>
+                </div>
+                <div className="bg-gray-900/50 border border-teal-500/20 rounded-lg p-4">
+                  <div className="text-sm text-gray-400 mb-1">Total Community Pool Balance</div>
+                  <div className="text-3xl font-bold text-teal-300">{formatBalance(communityPoolBalance)}</div>
+                  <div className="text-sm text-teal-400 mt-1">USDT</div>
+                </div>
+                <div className="mt-4 p-3 rounded-lg bg-teal-900/20 border border-teal-500/20">
+                  <p className="text-xs text-gray-300 leading-relaxed">
+                    <span className="font-semibold text-teal-400">ℹ️ Info:</span> This balance accumulates 2% from all
+                    user deposits. These funds are reserved for community rewards and platform development.
+                  </p>
+                </div>
               </div>
 
               <div className="grid md:grid-cols-2 gap-4">
