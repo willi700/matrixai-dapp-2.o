@@ -61,6 +61,12 @@ export default function AppPage() {
   const [investRecipient, setInvestRecipient] = useState("")
   const [returnAmount, setReturnAmount] = useState("")
 
+  function formatBalance(value: string): string {
+    const num = Number.parseFloat(value)
+    if (isNaN(num)) return "0.00"
+    return num.toFixed(2)
+  }
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search)
@@ -832,22 +838,24 @@ export default function AppPage() {
               <div className="grid md:grid-cols-4 gap-4">
                 <div className="bg-gray-900/40 border border-blue-500/20 rounded-lg p-4">
                   <div className="text-sm text-gray-400 mb-1">Wallet Balance</div>
-                  <div className="text-2xl font-bold text-blue-300">{walletBalance}</div>
+                  <div className="text-2xl font-bold text-blue-300">{formatBalance(walletBalance)}</div>
                   <div className="text-xs text-blue-400 mt-1">USDT</div>
                 </div>
                 <div className="bg-gray-900/40 border border-emerald-500/20 rounded-lg p-4">
                   <div className="text-sm text-gray-400 mb-1">Total Staked</div>
-                  <div className="text-2xl font-bold text-white">{userInfo.stakeAmount}</div>
+                  <div className="text-2xl font-bold text-white">{formatBalance(userInfo.stakeAmount)}</div>
                   <div className="text-xs text-emerald-400 mt-1">USDT</div>
                 </div>
                 <div className="bg-gray-900/40 border border-emerald-500/20 rounded-lg p-4">
                   <div className="text-sm text-gray-400 mb-1">Accrued Profit</div>
-                  <div className="text-2xl font-bold text-emerald-300">{userInfo.withdrawableStakeProfit}</div>
+                  <div className="text-2xl font-bold text-emerald-300">
+                    {formatBalance(userInfo.withdrawableStakeProfit)}
+                  </div>
                   <div className="text-xs text-emerald-400 mt-1">USDT</div>
                 </div>
                 <div className="bg-gray-900/40 border border-emerald-500/20 rounded-lg p-4">
                   <div className="text-sm text-gray-400 mb-1">Referral Rewards</div>
-                  <div className="text-2xl font-bold text-amber-300">{userInfo.pendingReferral}</div>
+                  <div className="text-2xl font-bold text-amber-300">{formatBalance(userInfo.pendingReferral)}</div>
                   <div className="text-xs text-amber-400 mt-1">USDT</div>
                 </div>
               </div>
@@ -929,9 +937,13 @@ export default function AppPage() {
             {isOwner && (
               <div className="bg-gray-800 p-4 rounded">
                 <h4 className="text-sm text-gray-300">Staked</h4>
-                <div className="text-white text-xl">{userInfo.stakeAmount} USDT</div>
-                <div className="text-gray-400 mt-2">Pending profit: {userInfo.withdrawableStakeProfit} USDT</div>
-                <div className="text-gray-400 mt-1">Referral pending: {userInfo.pendingReferral} USDT</div>
+                <div className="text-white text-xl">{formatBalance(userInfo.stakeAmount)} USDT</div>
+                <div className="text-gray-400 mt-2">
+                  Pending profit: {formatBalance(userInfo.withdrawableStakeProfit)} USDT
+                </div>
+                <div className="text-gray-400 mt-1">
+                  Referral pending: {formatBalance(userInfo.pendingReferral)} USDT
+                </div>
                 <div className="mt-3">
                   <input
                     value={depositAmount}
@@ -963,7 +975,7 @@ export default function AppPage() {
               <h4 className={`text-sm text-gray-300 ${!isOwner ? "text-lg font-semibold text-blue-300" : ""}`}>
                 AI Agent & Referral
               </h4>
-              <div className="mt-2">AI Agent price: {botPrice} USDT</div>
+              <div className="mt-2">AI Agent price: {formatBalance(botPrice)} USDT</div>
               <input
                 value={referralCode}
                 onChange={(e) => setReferralCode(e.target.value)}
@@ -985,7 +997,7 @@ export default function AppPage() {
             {isOwner && (
               <div className="bg-gray-800 p-4 rounded">
                 <h4 className="text-sm text-gray-300">Profit</h4>
-                <div className="mt-2">Withdrawable: {userInfo.withdrawableStakeProfit} USDT</div>
+                <div className="mt-2">Withdrawable: {formatBalance(userInfo.withdrawableStakeProfit)} USDT</div>
                 <button onClick={claimProfit} className="w-full mt-2 bg-yellow-500 p-2 rounded hover:bg-yellow-600">
                   Claim Profit
                 </button>
@@ -1115,7 +1127,7 @@ export default function AppPage() {
                 <div className="bg-gray-900/50 border border-gray-700/50 p-5 rounded-lg">
                   <h4 className="text-sm font-medium text-gray-300 mb-3">Set Bot Price</h4>
                   <div className="space-y-2">
-                    <div className="text-xs text-gray-400 mb-2">Current: {botPrice} USDT</div>
+                    <div className="text-xs text-gray-400 mb-2">Current: {formatBalance(botPrice)} USDT</div>
                     <input
                       placeholder="New bot price (USDT)"
                       value={newBotPrice}
@@ -1152,7 +1164,7 @@ export default function AppPage() {
                 <div className="bg-gray-900/50 border border-gray-700/50 p-5 rounded-lg">
                   <h4 className="text-sm font-medium text-gray-300 mb-3">Set Min Deposit</h4>
                   <div className="space-y-2">
-                    <div className="text-xs text-gray-400 mb-2">Current: {minDeposit} USDT</div>
+                    <div className="text-xs text-gray-400 mb-2">Current: {formatBalance(minDeposit)} USDT</div>
                     <input
                       placeholder="New min deposit (USDT)"
                       value={newMinDeposit}
