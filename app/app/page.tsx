@@ -123,10 +123,38 @@ export default function AppPage() {
       setStatus("")
       setShowWalletSelector(false)
 
-      await provider.request({ method: "eth_requestAccounts" })
+      if (!provider) {
+        setError("Wallet provider not found. Please ensure your wallet extension is installed and enabled.")
+        return
+      }
+
+      if (typeof provider.request !== "function") {
+        setError("Invalid wallet provider. Please try refreshing the page or reinstalling your wallet extension.")
+        return
+      }
+
+      console.log("[v0] Requesting account access from provider...")
+
+      let accounts
+      try {
+        accounts = await provider.request({ method: "eth_requestAccounts" })
+      } catch (requestError: any) {
+        console.error("[v0] Account request error:", requestError)
+        if (requestError.code === 4001) {
+          setError("Connection rejected. Please approve the connection request in your wallet.")
+        } else if (requestError.code === -32002) {
+          setError("Connection request pending. Please check your wallet for an open connection request.")
+        } else {
+          setError(`Failed to request accounts: ${requestError.message || String(requestError)}`)
+        }
+        return
+      }
+
+      console.log("[v0] Creating ethers provider...")
       const p = new ethers.BrowserProvider(provider)
       const s = await p.getSigner()
       const addr = await s.getAddress()
+      console.log("[v0] Successfully connected to address:", addr)
 
       const network = await p.getNetwork()
       const chainId = Number(network.chainId)
@@ -211,7 +239,21 @@ export default function AppPage() {
       await refreshUser(mat, addr)
     } catch (e: any) {
       console.error("[v0] Connection error:", e)
-      setError(e.message || String(e))
+      console.error("[v0] Error details:", { code: e.code, message: e.message, stack: e.stack })
+
+      let errorMessage = "Failed to connect wallet"
+
+      if (e.code === 4001) {
+        errorMessage = "Connection rejected. Please approve the connection request in your wallet."
+      } else if (e.code === -32002) {
+        errorMessage = "Connection request pending. Please check your wallet for an open connection request."
+      } else if (e.message) {
+        errorMessage = e.message
+      } else {
+        errorMessage = String(e)
+      }
+
+      setError(errorMessage)
     }
   }
 
