@@ -849,7 +849,8 @@ export default function AppPage() {
             </div>
           )}
 
-          {account && isOwner && (
+          {/* CHANGE: Show main dashboard if user has free bot OR is owner */}
+          {account && (isOwner || userInfo.botAccess) && (
             <div className="bg-gradient-to-br from-emerald-900/30 to-teal-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-emerald-500/40 shadow-lg">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-semibold text-emerald-300">Your Staked Balance</h3>
@@ -944,7 +945,8 @@ export default function AppPage() {
             </div>
           )}
 
-          {account && !isOwner && (
+          {/* CHANGE: Show welcome message only if user doesn't have bot access and isn't owner */}
+          {account && !isOwner && !userInfo.botAccess && (
             <div className="bg-gradient-to-br from-blue-900/30 to-indigo-900/30 backdrop-blur-sm p-8 rounded-xl mb-6 border border-blue-500/40 shadow-lg text-center">
               <div className="text-5xl mb-4">🤖</div>
               <h3 className="text-2xl font-bold text-blue-300 mb-3">Welcome to MatrixAI</h3>
@@ -961,7 +963,8 @@ export default function AppPage() {
           )}
 
           <div className="grid md:grid-cols-3 gap-6 mt-4">
-            {isOwner && (
+            {/* CHANGE: Show staking section if user has bot access OR is owner */}
+            {(isOwner || userInfo.botAccess) && (
               <div className="bg-gray-800 p-4 rounded">
                 <h4 className="text-sm text-gray-300">Staked</h4>
                 <div className="text-white text-xl">{formatBalance(userInfo.stakeAmount)} USDT</div>
@@ -1021,7 +1024,8 @@ export default function AppPage() {
               )}
             </div>
 
-            {isOwner && (
+            {/* CHANGE: Show profit section if user has bot access OR is owner  */}
+            {(isOwner || userInfo.botAccess) && (
               <div className="bg-gray-800 p-4 rounded">
                 <h4 className="text-sm text-gray-300">Profit</h4>
                 <div className="mt-2">Withdrawable: {formatBalance(userInfo.withdrawableStakeProfit)} USDT</div>
