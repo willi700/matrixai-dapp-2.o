@@ -63,6 +63,16 @@ export default function AppPage() {
   const [communityPoolBalance, setCommunityPoolBalance] = useState("0")
   const [totalStaked, setTotalStaked] = useState("0")
 
+  const [isMobile, setIsMobile] = useState(false)
+  const [showMobileInstructions, setShowMobileInstructions] = useState(false)
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const checkMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+      setIsMobile(checkMobile)
+    }
+  }, [])
+
   function formatBalance(value: string): string {
     const num = Number.parseFloat(value)
     if (isNaN(num)) return "0.00"
@@ -79,30 +89,113 @@ export default function AppPage() {
     }
   }, [])
 
+  const connectWithProvider = async (provider: any) => {
+    try {
+      console.log("[v0] Connecting with provider...")
+
+      const chainId = await provider.request({ method: "eth_chainId" })
+      setCurrentChainId(Number(chainId))
+      const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
+      setIsCorrectNetwork(Number(chainId) === expectedChainId)
+
+      const accounts = await provider.request({ method: "eth_requestAccounts" })
+      if (accounts && accounts.length > 0) {
+        const connectedAccount = ethers.getAddress(accounts[0])
+        setAccount(connectedAccount)
+        localStorage.setItem("connectedWallet", connectedAccount)
+        localStorage.setItem("connectedProvider", "ethereum")
+
+        const browserProvider = new ethers.BrowserProvider(provider)
+        const signer = await browserProvider.getSigner()
+
+        console.log("[v0] Signer created:", await signer.getAddress())
+
+        const {
+          matrix: matrixContract,
+          usdt: usdtContract,
+          matrixAddress: matAddr,
+          usdtAddress: usdtAddr,
+        } = getContracts(signer)
+
+        console.log("[v0] Contract address:", matAddr)
+        console.log("[v0] USDT address:", usdtAddr)
+
+        setMatrixAddress(matAddr)
+        setUsdtAddress(usdtAddr)
+        setMatrix(matrixContract)
+        setUsdt(usdtContract)
+
+        // Use the 'owner' getter on the contract to check if the connected account is the owner
+        const owner = await matrixContract.owner()
+        const isOwnerResult = owner.toLowerCase() === connectedAccount.toLowerCase()
+        setIsOwner(isOwnerResult)
+        console.log("[v0] isOwner:", isOwnerResult)
+
+        const currentBotPrice = await matrixContract.botPrice()
+        setBotPrice(fromUnits(currentBotPrice))
+        console.log("[v0] Bot price:", ethers.formatUnits(currentBotPrice, 18))
+
+        const currentMinDeposit = await matrixContract.minDeposit()
+        setMinDeposit(fromUnits(currentMinDeposit))
+        console.log("[v0] Min deposit:", ethers.formatUnits(currentMinDeposit, 18))
+
+        const paused = await matrixContract.paused() // Assuming a 'paused' view function exists
+        setIsPaused(paused)
+        console.log("[v0] Contract paused status:", paused)
+
+        await refreshUser(matrixContract, connectedAccount)
+      }
+    } catch (e: any) {
+      console.error("[v0] Connection error:", e)
+      setError(e.message || String(e))
+      setAccount(null)
+      localStorage.removeItem("connectedWallet")
+      localStorage.removeItem("connectedProvider")
+    }
+  }
+
   useEffect(() => {
     const reconnectWallet = async () => {
-      const savedAddress = localStorage.getItem("connectedWallet")
-      const savedProvider = localStorage.getItem("connectedProvider")
+      if (typeof window === "undefined" || !window.ethereum) {
+        console.log("[v0] No wallet provider found, skipping auto-reconnect")
+        return
+      }
 
-      if (savedAddress && typeof window !== "undefined" && window.ethereum) {
-        console.log("[v0] Found saved wallet, attempting to reconnect...")
-        try {
-          const accounts = await window.ethereum.request({ method: "eth_accounts" })
-          if (accounts && accounts.length > 0 && accounts[0].toLowerCase() === savedAddress.toLowerCase()) {
-            await connectWithProvider(window.ethereum)
-          } else {
-            localStorage.removeItem("connectedWallet")
-            localStorage.removeItem("connectedProvider")
-          }
-        } catch (e) {
-          console.error("[v0] Auto-reconnect failed:", e)
+      const savedAddress = localStorage.getItem("connectedWallet")
+
+      if (!savedAddress) {
+        console.log("[v0] No saved wallet address found")
+        return
+      }
+
+      // Give the extension time to initialize
+      await new Promise((resolve) => setTimeout(resolve, 500))
+
+      console.log("[v0] Found saved wallet, attempting to reconnect...")
+      try {
+        // Check if wallet is unlocked by requesting accounts without prompting
+        const accounts = await window.ethereum.request({ method: "eth_accounts" })
+        if (accounts && accounts.length > 0 && accounts[0].toLowerCase() === savedAddress.toLowerCase()) {
+          console.log("[v0] Wallet still connected, auto-reconnecting...")
+          await connectWithProvider(window.ethereum)
+        } else {
+          console.log("[v0] Wallet not connected or address mismatch, clearing saved data")
+          localStorage.removeItem("connectedWallet")
+          localStorage.removeItem("connectedProvider")
+        }
+      } catch (e: any) {
+        console.log("[v0] Auto-reconnect failed (this is normal if wallet isn't unlocked):", e.message)
+        // Don't clear localStorage on extension errors - user might just be unlocking wallet
+        if (e.code !== -32002 && !e.message?.includes("connection")) {
           localStorage.removeItem("connectedWallet")
           localStorage.removeItem("connectedProvider")
         }
       }
     }
 
-    reconnectWallet()
+    // Delay execution to ensure wallet extensions are loaded
+    const timer = setTimeout(reconnectWallet, 1000)
+    return () => clearTimeout(timer)
   }, [])
 
   function detectWallets() {
@@ -126,6 +219,10 @@ export default function AppPage() {
       wallets.push({ name: "Brave Wallet", provider: window.ethereum })
     }
 
+    if (window.ethereum?.isTokenPocket) {
+      wallets.push({ name: "TokenPocket", provider: window.ethereum })
+    }
+
     if (window.ethereum && wallets.length === 0) {
       wallets.push({ name: "Web3 Wallet", provider: window.ethereum })
     }
@@ -137,9 +234,16 @@ export default function AppPage() {
     const wallets = detectWallets()
 
     if (wallets.length === 0) {
-      setError(
-        "No Web3 wallet detected. Please install MetaMask, Trust Wallet, Coinbase Wallet, or another Web3 wallet.",
-      )
+      if (isMobile) {
+        setShowMobileInstructions(true)
+        setError(
+          "No wallet detected. Please use your wallet's built-in browser (MetaMask Browser, Trust Wallet Browser, etc.) to connect.",
+        )
+      } else {
+        setError(
+          "No Web3 wallet detected. Please install MetaMask, Trust Wallet, Coinbase Wallet, or another Web3 wallet extension.",
+        )
+      }
       return
     }
 
@@ -148,154 +252,6 @@ export default function AppPage() {
     } else {
       setAvailableWallets(wallets)
       setShowWalletSelector(true)
-    }
-  }
-
-  async function connectWithProvider(provider: any) {
-    try {
-      setError("")
-      setStatus("")
-      setShowWalletSelector(false)
-
-      if (!provider) {
-        setError("Wallet provider not found. Please ensure your wallet extension is installed and enabled.")
-        return
-      }
-
-      if (typeof provider.request !== "function") {
-        setError("Invalid wallet provider. Please try refreshing the page or reinstalling your wallet extension.")
-        return
-      }
-
-      console.log("[v0] Requesting account access from provider...")
-
-      let accounts
-      try {
-        accounts = await provider.request({ method: "eth_requestAccounts" })
-      } catch (requestError: any) {
-        console.error("[v0] Account request error:", requestError)
-        if (requestError.code === 4001) {
-          setError("Connection rejected. Please approve the connection request in your wallet.")
-        } else if (requestError.code === -32002) {
-          setError("Connection request pending. Please check your wallet for an open connection request.")
-        } else {
-          setError(`Failed to request accounts: ${requestError.message || String(requestError)}`)
-        }
-        return
-      }
-
-      if (!accounts || accounts.length === 0) {
-        setError("No accounts found. Please unlock your wallet and try again.")
-        return
-      }
-
-      console.log("[v0] Creating ethers provider...")
-      const p = new ethers.BrowserProvider(provider)
-      const s = await p.getSigner()
-      const addr = await s.getAddress()
-      console.log("[v0] Successfully connected to address:", addr)
-
-      localStorage.setItem("connectedWallet", addr)
-      localStorage.setItem("connectedProvider", "ethereum")
-
-      const network = await p.getNetwork()
-      const chainId = Number(network.chainId)
-      setCurrentChainId(chainId)
-
-      const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
-      const correctNetwork = chainId === expectedChainId
-
-      setIsCorrectNetwork(correctNetwork)
-
-      if (!correctNetwork) {
-        const networkName =
-          expectedChainId === 56
-            ? "BSC Mainnet"
-            : expectedChainId === 97
-              ? "BSC Testnet"
-              : `Chain ID ${expectedChainId}`
-        setError(
-          `⚠️ Wrong network! Please switch to ${networkName} (Chain ID: ${expectedChainId}). You're currently on Chain ID: ${chainId}`,
-        )
-        setAccount(addr)
-        return
-      }
-
-      setAccount(addr)
-
-      const { matrix: mat, usdt: u } = getContracts(s)
-      setMatrix(mat)
-      setUsdt(u)
-
-      // Store the actual contract addresses being used
-      const actualMatrixAddr = await mat.getAddress()
-      const actualUsdtAddr = await u.getAddress()
-      setMatrixAddress(actualMatrixAddr)
-      setUsdtAddress(actualUsdtAddr)
-
-      console.log("[v0] Contract address:", actualMatrixAddr)
-      console.log("[v0] USDT address:", actualUsdtAddr)
-      console.log("[v0] Chain ID:", chainId)
-      console.log("[v0] Connected account:", addr)
-
-      try {
-        console.log("[v0] Attempting to call contract functions...")
-        const [bp, md, ownerAddr, paused] = await Promise.all([
-          mat.botPrice(),
-          mat.minDeposit(),
-          mat.owner(),
-          mat.paused(),
-        ])
-        console.log("[v0] Contract calls successful!")
-        console.log("[v0] Bot price:", ethers.formatUnits(bp, 18))
-        console.log("[v0] Min deposit:", ethers.formatUnits(md, 18))
-        console.log("[v0] Owner:", ownerAddr)
-        console.log("[v0] Paused:", paused)
-
-        setBotPrice(fromUnits(bp))
-        setMinDeposit(fromUnits(md))
-        setIsOwner(ownerAddr.toLowerCase() === addr.toLowerCase())
-        setIsPaused(paused)
-      } catch (contractError: any) {
-        console.error("[v0] Contract call error:", contractError)
-        console.error("[v0] Error code:", contractError.code)
-        console.error("[v0] Error message:", contractError.message)
-
-        let errorMsg = "⚠️ Contract connection issue. "
-
-        if (contractError.code === "CALL_EXCEPTION") {
-          errorMsg +=
-            "The contract may not be deployed at this address, or the ABI doesn't match the deployed contract. "
-        } else if (contractError.message?.includes("network")) {
-          errorMsg += "Network connection issue. Please check your RPC endpoint. "
-        }
-
-        errorMsg += `\n\nDetails:\n- Contract: ${actualMatrixAddr}\n- Chain: BSC ${expectedChainId === 56 ? "Mainnet" : "Testnet"} (${chainId})\n- Error: ${contractError.message}`
-
-        setError(errorMsg)
-        setBotPrice("0")
-        setIsOwner(false)
-        return
-      }
-
-      await refreshUser(mat, addr)
-    } catch (e: any) {
-      console.error("[v0] Connection error:", e)
-      console.error("[v0] Error details:", { code: e.code, message: e.message, stack: e.stack })
-
-      let errorMessage = "Failed to connect wallet"
-
-      if (e.code === 4001) {
-        errorMessage = "Connection rejected. Please approve the connection request in your wallet."
-      } else if (e.code === -32002) {
-        errorMessage = "Connection request pending. Please check your wallet for an open connection request."
-      } else if (e.message) {
-        errorMessage = e.message
-      } else {
-        errorMessage = String(e)
-      }
-
-      setError(errorMessage)
     }
   }
 
@@ -375,7 +331,7 @@ export default function AppPage() {
         mat.referralCount(addr),
         mat.referralCodeOf(addr),
         mat.hasFreeBot(addr),
-        mat.totalStaked(), // Fetch total platform staked amount
+        mat.totalStaked(), // Fetch total platform<bos> staked amount
       ])
 
       setTotalStaked(fromUnits(platformTotalStaked))
@@ -809,6 +765,59 @@ export default function AppPage() {
                 <span>↓</span>
                 <span>Connect your wallet to begin</span>
                 <span>↓</span>
+              </div>
+            </div>
+          )}
+
+          {!account && showMobileInstructions && isMobile && (
+            <div className="bg-blue-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-blue-500/50 shadow-lg">
+              <div className="flex items-start gap-4">
+                <div className="text-3xl">📱</div>
+                <div className="flex-1">
+                  <h3 className="text-lg font-semibold text-blue-300 mb-3">Mobile Wallet Connection</h3>
+                  <p className="text-gray-300 mb-4">To connect on mobile, please use your wallet's built-in browser:</p>
+                  <div className="space-y-3">
+                    <div className="bg-gray-900/50 border border-blue-500/20 rounded-lg p-3">
+                      <div className="font-semibold text-blue-300 mb-1">MetaMask Mobile:</div>
+                      <ol className="text-sm text-gray-300 space-y-1 ml-4 list-decimal">
+                        <li>Open MetaMask app</li>
+                        <li>Tap the menu (☰) → Browser</li>
+                        <li>Paste this URL and visit</li>
+                      </ol>
+                    </div>
+                    <div className="bg-gray-900/50 border border-blue-500/20 rounded-lg p-3">
+                      <div className="font-semibold text-blue-300 mb-1">Trust Wallet:</div>
+                      <ol className="text-sm text-gray-300 space-y-1 ml-4 list-decimal">
+                        <li>Open Trust Wallet app</li>
+                        <li>Tap Browser at bottom</li>
+                        <li>Paste this URL and visit</li>
+                      </ol>
+                    </div>
+                    <div className="bg-gray-900/50 border border-blue-500/20 rounded-lg p-3">
+                      <div className="font-semibold text-blue-300 mb-1">TokenPocket:</div>
+                      <ol className="text-sm text-gray-300 space-y-1 ml-4 list-decimal">
+                        <li>Open TokenPocket app</li>
+                        <li>Tap Discover → Browser</li>
+                        <li>Paste this URL and visit</li>
+                      </ol>
+                    </div>
+                  </div>
+                  <div className="mt-4 p-3 rounded-lg bg-blue-900/20 border border-blue-500/20">
+                    <p className="text-xs text-gray-300">
+                      <span className="font-semibold text-blue-400">💡 Tip:</span> Copy this page's URL and open it in
+                      your wallet's browser to connect.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setShowMobileInstructions(false)
+                      setError("")
+                    }}
+                    className="mt-4 w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition-colors text-sm"
+                  >
+                    I'm in my wallet browser, try again
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1340,6 +1349,46 @@ export default function AppPage() {
           </div>
         </main>
       </div>
+
+      {showWalletSelector && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-gray-900 border border-gray-700 rounded-xl p-6 max-w-md w-full">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-white">Select Wallet</h3>
+              <button
+                onClick={() => setShowWalletSelector(false)}
+                className="text-gray-400 hover:text-white transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="space-y-2">
+              {availableWallets.map((wallet) => (
+                <button
+                  key={wallet.name}
+                  onClick={() => connectWithProvider(wallet.provider)}
+                  className="w-full px-4 py-3 bg-gray-800 hover:bg-gray-700 border border-gray-600 rounded-lg font-medium transition-colors text-left flex items-center gap-3"
+                >
+                  <span className="text-2xl">
+                    {wallet.name.includes("MetaMask")
+                      ? "🦊"
+                      : wallet.name.includes("Trust")
+                        ? "🛡️"
+                        : wallet.name.includes("Coinbase")
+                          ? "💙"
+                          : wallet.name.includes("Brave")
+                            ? "🦁"
+                            : wallet.name.includes("TokenPocket")
+                              ? "🎒"
+                              : "👛"}
+                  </span>
+                  <span className="text-white">{wallet.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

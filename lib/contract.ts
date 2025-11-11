@@ -491,7 +491,7 @@ export function getContracts(signerOrProvider: any) {
   const matrix = new ethers.Contract(matrixAddr, MATRIXAI_ABI, signerOrProvider)
   const usdt = new ethers.Contract(usdtAddr, ERC20_ABI, signerOrProvider)
 
-  return { matrix, usdt }
+  return { matrix, usdt, matrixAddress: matrixAddr, usdtAddress: usdtAddr }
 }
 
 export async function toUnits(value: string | number, decimals = 18) {
