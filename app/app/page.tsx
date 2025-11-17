@@ -921,15 +921,13 @@ export default function AppPage() {
                 <div className="flex-1">
                   <h3 className="text-lg font-semibold text-red-300 mb-2">Wrong Network Detected</h3>
                   <p className="text-gray-300 mb-4">
-                    You're connected to Chain ID: {currentChainId}. This app requires{" "}
-                    {Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56") === 56 ? "BSC Mainnet" : "BSC Testnet"} (Chain ID:{" "}
-                    {process.env.NEXT_PUBLIC_CHAIN_ID || "56"}).
+                    You're connected to Chain ID: {currentChainId}. This app requires BSC Mainnet (Chain ID: 56).
                   </p>
                   <button
                     onClick={switchNetwork}
                     className="px-6 py-3 bg-red-600 hover:bg-red-700 rounded-lg font-medium transition-colors"
                   >
-                    Switch to BSC Network
+                    Switch to BSC Mainnet
                   </button>
                 </div>
               </div>
