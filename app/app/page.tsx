@@ -93,12 +93,30 @@ export default function AppPage() {
     try {
       console.log("[v0] Connecting with provider...")
 
+      if (!provider || !provider.request) {
+        setError("Invalid wallet provider. Please ensure your wallet extension is installed and unlocked.")
+        return
+      }
+
       const chainId = await provider.request({ method: "eth_chainId" })
       setCurrentChainId(Number(chainId))
       const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
       setIsCorrectNetwork(Number(chainId) === expectedChainId)
 
-      const accounts = await provider.request({ method: "eth_requestAccounts" })
+      let accounts
+      try {
+        accounts = await provider.request({ method: "eth_requestAccounts" })
+      } catch (accountError: any) {
+        if (accountError.code === 4001) {
+          setError("Connection request was rejected. Please try again.")
+        } else if (accountError.code === -32002) {
+          setError("A connection request is already pending. Please check your wallet.")
+        } else {
+          setError(`Failed to connect: ${accountError.message || "Unknown error"}`)
+        }
+        return
+      }
+
       if (accounts && accounts.length > 0) {
         const connectedAccount = ethers.getAddress(accounts[0])
         setAccount(connectedAccount)
@@ -144,10 +162,14 @@ export default function AppPage() {
         console.log("[v0] Contract paused status:", paused)
 
         await refreshUser(matrixContract, connectedAccount)
+        
+        setShowWalletSelector(false)
+      } else {
+        setError("No accounts found. Please ensure your wallet is unlocked.")
       }
     } catch (e: any) {
       console.error("[v0] Connection error:", e)
-      setError(e.message || String(e))
+      setError(e.message || "Failed to connect to wallet. Please check console for details.")
       setAccount(null)
       localStorage.removeItem("connectedWallet")
       localStorage.removeItem("connectedProvider")
