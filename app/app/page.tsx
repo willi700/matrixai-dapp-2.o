@@ -850,4 +850,468 @@ export default function AppPage() {
               <div className="text-5xl mb-4">{'🤖'}</div>
               <h3 className="text-2xl font-bold text-emerald-300 mb-3">Welcome to MatrixAI</h3>
               <p className="text-gray-300 mb-6 max-w-2xl mx-auto">
-                Get started by purchasing
+                Get started by purchasing an AI Agent to unlock staking features and start earning daily yields
+              </p>
+              <button
+                onClick={connect}
+                className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white px-8 py-3 rounded-lg font-semibold text-lg shadow-lg transition-all"
+              >
+                Connect Wallet
+              </button>
+            </div>
+          )}
+
+          {showWalletSelector && (
+            <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
+              <div className="bg-gray-900 border border-emerald-500/40 rounded-xl p-8 max-w-md w-full mx-4">
+                <h3 className="text-2xl font-bold text-emerald-300 mb-6">Select Wallet</h3>
+                <div className="space-y-3">
+                  {availableWallets.map((wallet) => (
+                    <button
+                      key={wallet.name}
+                      onClick={() => connectWithProvider(wallet.provider)}
+                      className="w-full bg-gray-800 hover:bg-gray-700 border border-emerald-500/30 hover:border-emerald-500/60 rounded-lg p-4 text-left transition-all"
+                    >
+                      <div className="text-emerald-300 font-semibold">{wallet.name}</div>
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => setShowWalletSelector(false)}
+                  className="mt-6 w-full bg-gray-700 hover:bg-gray-600 text-white py-2 rounded-lg transition-all"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {showMobileInstructions && (
+            <div className="bg-amber-900/30 border border-amber-500/40 rounded-lg p-6 mb-6">
+              <h3 className="text-xl font-bold text-amber-300 mb-4">Mobile Wallet Instructions</h3>
+              <p className="text-gray-300 mb-4">To use this dApp on mobile, please open it in your wallet app browser:</p>
+              <ol className="space-y-2 text-gray-300 text-sm list-decimal list-inside">
+                <li>Open your wallet app (MetaMask, Trust Wallet, TokenPocket, etc.)</li>
+                <li>Find the Browser or DApp browser section</li>
+                <li>Navigate to this website URL</li>
+                <li>Connect your wallet when prompted</li>
+              </ol>
+              <button
+                onClick={() => setShowMobileInstructions(false)}
+                className="mt-4 bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg transition-all"
+              >
+                Got it
+              </button>
+            </div>
+          )}
+
+          {account && !isCorrectNetwork && (
+            <div className="bg-red-900/30 border border-red-500/40 rounded-lg p-6 mb-6 backdrop-blur-sm">
+              <h3 className="text-xl font-bold text-red-300 mb-2">Wrong Network Detected</h3>
+              <p className="text-gray-300 mb-4">
+                {'You\'re connected to Chain ID: ' + currentChainId + '. This app requires BSC Mainnet (Chain ID: 56).'}
+              </p>
+              <button
+                onClick={switchNetwork}
+                className="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-semibold transition-all"
+              >
+                Switch to BSC Network
+              </button>
+            </div>
+          )}
+
+          {account && isCorrectNetwork && (
+            <>
+              <div className="bg-gradient-to-br from-purple-900/30 to-blue-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-purple-500/40">
+                <h2 className="text-2xl font-bold text-purple-300 mb-4 text-center">Platform Statistics</h2>
+                <div className="grid md:grid-cols-3 gap-4">
+                  <div className="bg-gray-900/50 border border-purple-500/30 rounded-lg p-4">
+                    <div className="text-sm text-gray-400 mb-1">Total Value Locked</div>
+                    <div className="text-2xl font-bold text-purple-300">{formatBalance(totalStaked)} USDT</div>
+                  </div>
+                  <div className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-4">
+                    <div className="text-sm text-gray-400 mb-1">Your Referrals</div>
+                    <div className="text-2xl font-bold text-blue-300">{referralCount}</div>
+                  </div>
+                  <div className="bg-gray-900/50 border border-emerald-500/30 rounded-lg p-4">
+                    <div className="text-sm text-gray-400 mb-1">Daily Return Rate</div>
+                    <div className="text-2xl font-bold text-emerald-300">0.55%</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-6 mb-6">
+                <div className="bg-gradient-to-br from-teal-900/30 to-blue-900/30 backdrop-blur-sm p-6 rounded-xl border border-teal-500/40">
+                  <h2 className="text-xl font-semibold mb-4 text-teal-300">Wallet Balance</h2>
+                  <p className="text-3xl font-bold text-teal-300">{formatBalance(walletBalance)} USDT</p>
+                </div>
+                <div className="bg-gradient-to-br from-emerald-900/30 to-teal-900/30 backdrop-blur-sm p-6 rounded-xl border border-emerald-500/40">
+                  <div className="flex items-center justify-between mb-2">
+                    <h2 className="text-xl font-semibold text-emerald-300">Staked Balance</h2>
+                    {userInfo.botAccess && (
+                      <span className="bg-emerald-500/20 border border-emerald-500/40 px-3 py-1 rounded-full text-xs font-semibold text-emerald-300">
+                        {'✓ AI Agent Active'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-3xl font-bold text-emerald-300">{formatBalance(userInfo.stakeAmount)} USDT</p>
+                  {userInfo.lockEnd > 0 && (
+                    <p className="text-sm text-gray-400 mt-2">
+                      Lock ends: {new Date(userInfo.lockEnd * 1000).toLocaleDateString()}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-6 mb-6">
+                <div className="bg-gradient-to-br from-purple-900/30 to-pink-900/30 backdrop-blur-sm p-6 rounded-xl border border-purple-500/40">
+                  <h2 className="text-xl font-semibold mb-2 text-purple-300">Staking Profit</h2>
+                  <p className="text-3xl font-bold text-purple-300 mb-4">
+                    {formatBalance(userInfo.withdrawableStakeProfit)} USDT
+                  </p>
+                  <button
+                    onClick={claimProfit}
+                    disabled={Number(userInfo.withdrawableStakeProfit) === 0}
+                    className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-700 disabled:text-gray-500 text-white py-2 rounded-lg font-semibold transition-all"
+                  >
+                    Claim Profit
+                  </button>
+                </div>
+                <div className="bg-gradient-to-br from-amber-900/30 to-orange-900/30 backdrop-blur-sm p-6 rounded-xl border border-amber-500/40">
+                  <h2 className="text-xl font-semibold mb-2 text-amber-300">
+                    Referral Rewards {referralCount > 0 && `(${referralCount})`}
+                  </h2>
+                  <p className="text-3xl font-bold text-amber-300 mb-4">
+                    {formatBalance(userInfo.pendingReferral)} USDT
+                  </p>
+                  <button
+                    onClick={claimReferral}
+                    disabled={Number(userInfo.pendingReferral) === 0}
+                    className="w-full bg-amber-600 hover:bg-amber-700 disabled:bg-gray-700 disabled:text-gray-500 text-white py-2 rounded-lg font-semibold transition-all"
+                  >
+                    Claim Referral Rewards
+                  </button>
+                </div>
+              </div>
+
+              {(userInfo.botAccess || userReferralCode) && (
+                <>
+                  <div className="bg-gradient-to-br from-blue-900/30 to-cyan-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-blue-500/40">
+                    <h2 className="text-xl font-semibold mb-4 text-blue-300">Deposit USDT</h2>
+                    <p className="text-sm text-gray-400 mb-4">
+                      Minimum deposit: {formatBalance(minDeposit)} USDT | Daily return: 0.55%
+                    </p>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        value={depositAmount}
+                        onChange={(e) => setDepositAmount(e.target.value)}
+                        placeholder="Amount in USDT"
+                        className="flex-1 bg-gray-900/50 border border-blue-500/40 text-white px-4 py-2 rounded-lg focus:outline-none focus:border-blue-500"
+                      />
+                      <button
+                        onClick={deposit}
+                        className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-semibold transition-all"
+                      >
+                        Deposit
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="bg-gradient-to-br from-cyan-900/30 to-teal-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-cyan-500/40">
+                    <h2 className="text-xl font-semibold mb-4 text-cyan-300">Withdraw Stake</h2>
+                    <p className="text-sm text-gray-400 mb-4">Withdraw your staked balance (after lock period)</p>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        value={withdrawAmount}
+                        onChange={(e) => setWithdrawAmount(e.target.value)}
+                        placeholder="Amount in USDT"
+                        className="flex-1 bg-gray-900/50 border border-cyan-500/40 text-white px-4 py-2 rounded-lg focus:outline-none focus:border-cyan-500"
+                      />
+                      <button
+                        onClick={withdrawStake}
+                        className="bg-cyan-600 hover:bg-cyan-700 text-white px-6 py-2 rounded-lg font-semibold transition-all"
+                      >
+                        Withdraw
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {!userInfo.botAccess && !userReferralCode && (
+                <div className="bg-gradient-to-br from-emerald-900/30 to-teal-900/30 backdrop-blur-sm p-8 rounded-xl mb-6 border border-emerald-500/40 text-center">
+                  <div className="text-5xl mb-4">{'🤖'}</div>
+                  <h3 className="text-2xl font-bold text-emerald-300 mb-3">Purchase AI Agent</h3>
+                  <p className="text-gray-300 mb-6">
+                    Price: {formatBalance(botPrice)} USDT | Unlock staking features and earn 50% referral commissions
+                  </p>
+                  <div className="mb-4">
+                    <input
+                      type="text"
+                      value={referralCode}
+                      onChange={(e) => setReferralCode(e.target.value)}
+                      placeholder="Referral code (optional)"
+                      className="w-full max-w-md mx-auto bg-gray-900/50 border border-emerald-500/40 text-white px-4 py-2 rounded-lg focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <button
+                    onClick={buyBot}
+                    className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white px-8 py-3 rounded-lg font-semibold text-lg shadow-lg transition-all"
+                  >
+                    Purchase AI Agent
+                  </button>
+                </div>
+              )}
+
+              {userInfo.botAccess && !userReferralCode && (
+                <div className="bg-gradient-to-br from-amber-900/30 to-orange-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-amber-500/40 text-center">
+                  <h3 className="text-xl font-bold text-amber-300 mb-3">Generate Your Referral Code</h3>
+                  <p className="text-gray-300 mb-4">
+                    You have a free AI Agent! Click below to generate your referral link and start earning commissions.
+                  </p>
+                  <button
+                    onClick={generateReferralCode}
+                    className="bg-amber-600 hover:bg-amber-700 text-white px-6 py-3 rounded-lg font-semibold transition-all"
+                  >
+                    Generate Referral Code
+                  </button>
+                </div>
+              )}
+
+              {userReferralCode && (
+                <div className="bg-gradient-to-br from-pink-900/30 to-rose-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-pink-500/40">
+                  <h2 className="text-xl font-semibold mb-4 text-pink-300">Your Referral Link</h2>
+                  <p className="text-sm text-gray-400 mb-4">Share this link to earn 50% commission on bot purchases</p>
+                  <div className="bg-gray-900/50 border border-pink-500/40 p-3 rounded-lg break-all text-pink-300 font-mono text-sm">
+                    {typeof window !== "undefined" &&
+                      `${window.location.origin}?ref=${userReferralCode}`}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">Referral Code: {userReferralCode}</p>
+                </div>
+              )}
+
+              {isOwner && (
+                <div className="bg-gradient-to-br from-red-900/30 to-pink-900/30 backdrop-blur-sm p-6 rounded-xl border border-red-500/40">
+                  <h2 className="text-2xl font-bold mb-6 text-red-300">Admin Panel</h2>
+
+                  <div className="grid md:grid-cols-2 gap-4 mb-6">
+                    <div className="bg-gray-900/50 border border-amber-500/30 rounded-lg p-4">
+                      <div className="text-sm text-gray-400 mb-1">Community Pool Balance</div>
+                      <div className="text-2xl font-bold text-amber-300">{formatBalance(communityPoolBalance)} USDT</div>
+                    </div>
+                    <div className="bg-gray-900/50 border border-purple-500/30 rounded-lg p-4">
+                      <div className="text-sm text-gray-400 mb-1">Contract Status</div>
+                      <div className="text-2xl font-bold text-purple-300">{isPaused ? "Paused" : "Active"}</div>
+                    </div>
+                  </div>
+
+                  <div className="grid md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <h3 className="text-lg font-semibold mb-2 text-red-300">Give Free AI Agent</h3>
+                      <input
+                        type="text"
+                        value={freeBotAddress}
+                        onChange={(e) => setFreeBotAddress(e.target.value)}
+                        placeholder="User address"
+                        className="w-full bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg mb-2 focus:outline-none focus:border-red-500"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          onClick={giveFreeBotToUser}
+                          className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg font-semibold transition-all"
+                        >
+                          Give Free Bot
+                        </button>
+                        <button
+                          onClick={checkHasFreeBot}
+                          className="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-semibold transition-all"
+                        >
+                          Check
+                        </button>
+                      </div>
+                      {hasFreeBot !== null && (
+                        <p className="text-sm mt-2 text-gray-300">
+                          Has free bot: {hasFreeBot ? "Yes" : "No"}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <h3 className="text-lg font-semibold mb-2 text-red-300">Claim Admin Earnings</h3>
+                      <button
+                        onClick={claimAdminEarnings}
+                        className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg font-semibold transition-all"
+                      >
+                        Claim Admin Earnings
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <h3 className="text-lg font-semibold mb-2 text-red-300">Set Bot Price</h3>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newBotPrice}
+                          onChange={(e) => setNewBotPrice(e.target.value)}
+                          placeholder="New price in USDT"
+                          className="flex-1 bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg focus:outline-none focus:border-red-500"
+                        />
+                        <button
+                          onClick={async () => {
+                            try {
+                              setError("")
+                              setStatus("")
+                              const amt = ethers.parseUnits(String(newBotPrice), 18)
+                              const tx = await matrix.setBotPrice(amt)
+                              setStatus("Setting bot price...")
+                              await tx.wait()
+                              setStatus("Bot price updated!")
+                              setBotPrice(newBotPrice)
+                              setNewBotPrice("")
+                            } catch (e: any) {
+                              setError(e.message || String(e))
+                            }
+                          }}
+                          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-semibold transition-all"
+                        >
+                          Set
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <h3 className="text-lg font-semibold mb-2 text-red-300">Set Min Deposit</h3>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newMinDeposit}
+                          onChange={(e) => setNewMinDeposit(e.target.value)}
+                          placeholder="New min in USDT"
+                          className="flex-1 bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg focus:outline-none focus:border-red-500"
+                        />
+                        <button
+                          onClick={async () => {
+                            try {
+                              setError("")
+                              setStatus("")
+                              const amt = ethers.parseUnits(String(newMinDeposit), 18)
+                              const tx = await matrix.setMinDeposit(amt)
+                              setStatus("Setting min deposit...")
+                              await tx.wait()
+                              setStatus("Min deposit updated!")
+                              setMinDeposit(newMinDeposit)
+                              setNewMinDeposit("")
+                            } catch (e: any) {
+                              setError(e.message || String(e))
+                            }
+                          }}
+                          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-semibold transition-all"
+                        >
+                          Set
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <h3 className="text-lg font-semibold mb-2 text-red-300">Withdraw for Investment</h3>
+                      <input
+                        type="text"
+                        value={investAmount}
+                        onChange={(e) => setInvestAmount(e.target.value)}
+                        placeholder="Amount in USDT"
+                        className="w-full bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg mb-2 focus:outline-none focus:border-red-500"
+                      />
+                      <input
+                        type="text"
+                        value={investRecipient}
+                        onChange={(e) => setInvestRecipient(e.target.value)}
+                        placeholder="Recipient address"
+                        className="w-full bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg mb-2 focus:outline-none focus:border-red-500"
+                      />
+                      <button
+                        onClick={withdrawForInvestment}
+                        className="w-full bg-orange-600 hover:bg-orange-700 text-white py-2 rounded-lg font-semibold transition-all"
+                      >
+                        Withdraw for Investment
+                      </button>
+                    </div>
+
+                    <div>
+                      <h3 className="text-lg font-semibold mb-2 text-red-300">Return Investment Funds</h3>
+                      <input
+                        type="text"
+                        value={returnAmount}
+                        onChange={(e) => setReturnAmount(e.target.value)}
+                        placeholder="Amount in USDT"
+                        className="w-full bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg mb-2 focus:outline-none focus:border-red-500"
+                      />
+                      <button
+                        onClick={depositReturnFunds}
+                        className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg font-semibold transition-all"
+                      >
+                        Return Investment Funds
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <h3 className="text-lg font-semibold mb-2 text-red-300">Emergency Withdraw</h3>
+                      <input
+                        type="text"
+                        value={emergencyWithdrawAddress}
+                        onChange={(e) => setEmergencyWithdrawAddress(e.target.value)}
+                        placeholder="Recipient address"
+                        className="w-full bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg mb-2 focus:outline-none focus:border-red-500"
+                      />
+                      <button
+                        onClick={emergencyWithdraw}
+                        className="w-full bg-red-700 hover:bg-red-800 text-white py-2 rounded-lg font-semibold transition-all"
+                      >
+                        Emergency Withdraw All
+                      </button>
+                    </div>
+
+                    <div>
+                      <h3 className="text-lg font-semibold mb-2 text-red-300">Contract Control</h3>
+                      {!isPaused ? (
+                        <button
+                          onClick={pauseContract}
+                          className="w-full bg-yellow-600 hover:bg-yellow-700 text-white py-2 rounded-lg font-semibold transition-all mb-2"
+                        >
+                          Pause Contract
+                        </button>
+                      ) : (
+                        <button
+                          onClick={resumeContract}
+                          className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg font-semibold transition-all mb-2"
+                        >
+                          Resume Contract
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {status && (
+                <div className="bg-blue-900/30 border border-blue-500/40 p-4 rounded-lg mb-4 text-blue-300">
+                  {status}
+                </div>
+              )}
+              {error && (
+                <div className="bg-red-900/30 border border-red-500/40 p-4 rounded-lg mb-4 text-red-300">{error}</div>
+              )}
+            </>
+          )}
+        </main>
+      </div>
+    </div>
+  )
+}
