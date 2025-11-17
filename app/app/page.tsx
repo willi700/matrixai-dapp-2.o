@@ -89,6 +89,8 @@ export default function AppPage() {
     }
   }, [])
 
+  // Users now need to manually connect their wallet each time
+
   const connectWithProvider = async (provider: any) => {
     try {
       console.log("[v0] Connecting with provider...")
@@ -176,47 +178,56 @@ export default function AppPage() {
     }
   }
 
-  useEffect(() => {
-    const reconnectWallet = async () => {
-      if (typeof window === "undefined" || !window.ethereum) {
-        console.log("[v0] No wallet provider found, skipping auto-reconnect")
-        return
-      }
+  // Removed unused auto-reconnect useEffect
+  // useEffect(() => {
+  //   const reconnectWallet = async () => {
+  //     if (typeof window === "undefined") {
+  //       return
+  //     }
 
-      const savedAddress = localStorage.getItem("connectedWallet")
+  //     // Wait for extension to be ready
+  //     await new Promise((resolve) => setTimeout(resolve, 800))
 
-      if (!savedAddress) {
-        console.log("[v0] No saved wallet address found")
-        return
-      }
+  //     // Check if ethereum provider exists and is ready
+  //     if (!window.ethereum || typeof window.ethereum.request !== 'function') {
+  //       console.log("[v0] No wallet provider available")
+  //       return
+  //     }
 
-      await new Promise((resolve) => setTimeout(resolve, 300))
+  //     const savedAddress = localStorage.getItem("connectedWallet")
+  //     if (!savedAddress) {
+  //       return
+  //     }
 
-      console.log("[v0] Found saved wallet, attempting to reconnect...")
-      try {
-        // Check if wallet is unlocked by requesting accounts without prompting
-        const accounts = await window.ethereum.request({ method: "eth_accounts" })
-        if (accounts && accounts.length > 0 && accounts[0].toLowerCase() === savedAddress.toLowerCase()) {
-          console.log("[v0] Wallet still connected, auto-reconnecting...")
-          await connectWithProvider(window.ethereum)
-        } else {
-          console.log("[v0] Wallet not connected or address mismatch, clearing saved data")
-          localStorage.removeItem("connectedWallet")
-          localStorage.removeItem("connectedProvider")
-        }
-      } catch (e: any) {
-        console.log("[v0] Auto-reconnect failed (this is normal if wallet isn't unlocked):", e.message)
-        // Don't clear localStorage on extension errors - user might just be unlocking wallet
-        if (e.code !== -32002 && !e.message?.includes("connection")) {
-          localStorage.removeItem("connectedWallet")
-          localStorage.removeItem("connectedProvider")
-        }
-      }
-    }
+  //     try {
+  //       console.log("[v0] Attempting auto-reconnect...")
+        
+  //       // Silent check - don't prompt user
+  //       const accounts = await window.ethereum.request({ method: "eth_accounts" })
+        
+  //       if (accounts && accounts.length > 0 && accounts[0].toLowerCase() === savedAddress.toLowerCase()) {
+  //         console.log("[v0] Wallet still connected, reconnecting...")
+  //         await connectWithProvider(window.ethereum)
+  //       } else {
+  //         console.log("[v0] Wallet not connected, clearing saved data")
+  //         localStorage.removeItem("connectedWallet")
+  //         localStorage.removeItem("connectedProvider")
+  //       }
+  //     } catch (e: any) {
+  //       console.log("[v0] Auto-reconnect skipped:", e.message)
+  //       // Don't clear storage on connection errors - user may need to unlock wallet
+  //       // Only clear on specific errors that indicate wallet is truly disconnected
+  //       if (e.code === 4100 || e.message?.includes('User rejected')) {
+  //         localStorage.removeItem("connectedWallet")
+  //         localStorage.removeItem("connectedProvider")
+  //       }
+  //     }
+  //   }
 
-    const timer = setTimeout(reconnectWallet, 500)
-    return () => clearTimeout(timer)
-  }, [])
+  //   // Longer delay to ensure extension is loaded
+  //   const timer = setTimeout(reconnectWallet, 1000)
+  //   return () => clearTimeout(timer)
+  // }, [])
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.ethereum || !account) {
@@ -1297,6 +1308,7 @@ export default function AppPage() {
                   <div className="space-y-2">
                     <div className="text-xs text-gray-400 mb-2">Current: {formatBalance(botPrice)} USDT</div>
                     <input
+                      type="text"
                       placeholder="New bot price (USDT)"
                       value={newBotPrice}
                       onChange={(e) => setNewBotPrice(e.target.value)}
@@ -1334,6 +1346,7 @@ export default function AppPage() {
                   <div className="space-y-2">
                     <div className="text-xs text-gray-400 mb-2">Current: {formatBalance(minDeposit)} USDT</div>
                     <input
+                      type="text"
                       placeholder="New min deposit (USDT)"
                       value={newMinDeposit}
                       onChange={(e) => setNewMinDeposit(e.target.value)}
@@ -1370,12 +1383,14 @@ export default function AppPage() {
                   <h4 className="text-sm font-medium text-purple-300 mb-3">💼 Withdraw for Investment</h4>
                   <div className="space-y-2">
                     <input
+                      type="text"
                       placeholder="Amount (USDT)"
                       value={investAmount}
                       onChange={(e) => setInvestAmount(e.target.value)}
                       className="w-full px-4 py-2.5 rounded-lg bg-gray-800/50 text-white border border-purple-700 focus:border-purple-500 focus:outline-none text-sm"
                     />
                     <input
+                      type="text"
                       placeholder="Recipient address (0x...)"
                       value={investRecipient}
                       onChange={(e) => setInvestRecipient(e.target.value)}
@@ -1395,6 +1410,7 @@ export default function AppPage() {
                   <h4 className="text-sm font-medium text-teal-300 mb-3">💰 Return Investment Funds</h4>
                   <div className="space-y-2">
                     <input
+                      type="text"
                       placeholder="Amount to return (USDT)"
                       value={returnAmount}
                       onChange={(e) => setReturnAmount(e.target.value)}
