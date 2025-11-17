@@ -10,17 +10,34 @@ export default function Home() {
 
   const connect = async () => {
     try {
-      if (!window.ethereum) {
-        alert("Please install MetaMask")
+      if (typeof window === "undefined") {
         return
       }
+
+      if (!window.ethereum) {
+        alert("Please install MetaMask or another Web3 wallet extension")
+        return
+      }
+
+      // Wait a moment for the extension to be ready
+      await new Promise(resolve => setTimeout(resolve, 100))
+
+      if (typeof window.ethereum.request !== 'function') {
+        console.error("Wallet extension not fully loaded")
+        return
+      }
+
       await window.ethereum.request({ method: "eth_requestAccounts" })
       const provider = new ethers.BrowserProvider(window.ethereum)
       const signer = await provider.getSigner()
       const addr = await signer.getAddress()
       setAccount(addr)
-    } catch (e) {
-      console.error(e)
+    } catch (e: any) {
+      console.error("Wallet connection error:", e)
+      // Don't show alert for user rejections
+      if (e.code !== 4001) {
+        alert("Failed to connect wallet. Please try again.")
+      }
     }
   }
 
