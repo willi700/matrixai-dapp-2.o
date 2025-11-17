@@ -66,6 +66,14 @@ export default function AppPage() {
   const [showMobileInstructions, setShowMobileInstructions] = useState(false)
 
   useEffect(() => {
+    console.log("[v0] === Environment Variables Check ===")
+    console.log("[v0] NEXT_PUBLIC_CHAIN_ID:", process.env.NEXT_PUBLIC_CHAIN_ID)
+    console.log("[v0] NEXT_PUBLIC_MATRIXAI_ADDRESS:", process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS)
+    console.log("[v0] NEXT_PUBLIC_USDT_ADDRESS:", process.env.NEXT_PUBLIC_USDT_ADDRESS)
+    console.log("[v0] Expected Chain ID (parsed):", Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56"))
+  }, [])
+
+  useEffect(() => {
     if (typeof window !== "undefined") {
       const checkMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
       setIsMobile(checkMobile)
@@ -102,7 +110,8 @@ export default function AppPage() {
       const chainId = await provider.request({ method: "eth_chainId" })
       const currentChain = Number(chainId)
       setCurrentChainId(currentChain)
-      const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
+      
+      const expectedChainId = 56 // BSC Mainnet
       
       console.log("[v0] Current chain ID:", currentChain)
       console.log("[v0] Expected chain ID:", expectedChainId)
@@ -260,7 +269,7 @@ export default function AppPage() {
       const newChainId = Number(chainId)
       console.log("[v0] Chain changed to:", newChainId)
       setCurrentChainId(newChainId)
-      const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
+      const expectedChainId = 56 // BSC Mainnet
       const isCorrect = newChainId === expectedChainId
       console.log("[v0] Is correct network:", isCorrect)
       setIsCorrectNetwork(isCorrect)
@@ -363,7 +372,7 @@ export default function AppPage() {
         return
       }
 
-      const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
+      const expectedChainId = 56 // BSC Mainnet
       const chainIdHex = "0x" + expectedChainId.toString(16)
 
       await window.ethereum.request({
@@ -375,7 +384,7 @@ export default function AppPage() {
     } catch (switchError: any) {
       if (switchError.code === 4902) {
         try {
-          const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
+          const expectedChainId = 56 // BSC Mainnet
           const chainIdHex = "0x" + expectedChainId.toString(16)
 
           await window.ethereum.request({
@@ -383,17 +392,14 @@ export default function AppPage() {
             params: [
               {
                 chainId: chainIdHex,
-                chainName: expectedChainId === 56 ? "BNB Smart Chain" : "BNB Smart Chain Testnet",
+                chainName: "BNB Smart Chain",
                 nativeCurrency: {
                   name: "BNB",
                   symbol: "BNB",
                   decimals: 18,
                 },
-                rpcUrls:
-                  expectedChainId === 56
-                    ? ["https://bsc-dataseed.binance.org/"]
-                    : ["https://data-seed-prebsc-1-s1.binance.org:8545/"],
-                blockExplorerUrls: expectedChainId === 56 ? ["https://bscscan.com"] : ["https://testnet.bscscan.com"],
+                rpcUrls: ["https://bsc-dataseed.binance.org/"],
+                blockExplorerUrls: ["https://bscscan.com"],
               },
             ],
           })
