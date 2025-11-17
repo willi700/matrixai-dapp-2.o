@@ -780,7 +780,7 @@ export default function AppPage() {
         <div className="max-w-5xl mx-auto px-6 pt-4">
           <div className="bg-blue-900/30 backdrop-blur-sm p-4 rounded-lg border border-blue-500/40 mb-4">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-blue-300 font-semibold text-sm">🔍 Contract Configuration:</span>
+              <span className="text-blue-300 font-semibold text-sm">{'🔍 Contract Configuration:'}</span>
             </div>
             <div className="grid md:grid-cols-3 gap-3 text-xs font-mono">
               <div>
@@ -806,24 +806,23 @@ export default function AppPage() {
                 Autonomous Staking and Money Market
               </h1>
               <p className="text-lg text-gray-300 max-w-3xl mx-auto leading-relaxed">
-                Stake BEP20 USDT, let AI backed strategies and real world money market allocations work for you. Earn
-                daily yields, enjoy transparent on chain accounting, and participate in community rewards.
+                {'Stake BEP20 USDT, let AI backed strategies and real world money market allocations work for you. Earn daily yields, enjoy transparent on chain accounting, and participate in community rewards.'}
               </p>
               <div className="grid md:grid-cols-3 gap-4 mt-6">
                 <div className="bg-gray-900/40 border border-emerald-500/30 rounded-lg p-4">
-                  <div className="text-2xl mb-2">🤖</div>
+                  <div className="text-2xl mb-2">{'🤖'}</div>
                   <div className="text-sm font-semibold text-emerald-300">AI-Powered Returns</div>
-                  <div className="text-xs text-gray-400 mt-1">0.55% daily yields</div>
+                  <div className="text-xs text-gray-400 mt-1">{'0.55% daily yields'}</div>
                 </div>
                 <div className="bg-gray-900/40 border border-blue-500/30 rounded-lg p-4">
-                  <div className="text-2xl mb-2">🔗</div>
+                  <div className="text-2xl mb-2">{'🔗'}</div>
                   <div className="text-sm font-semibold text-blue-300">Transparent On-Chain</div>
                   <div className="text-xs text-gray-400 mt-1">Verifiable accounting</div>
                 </div>
                 <div className="bg-gray-900/40 border border-amber-500/30 rounded-lg p-4">
-                  <div className="text-2xl mb-2">💰</div>
+                  <div className="text-2xl mb-2">{'💰'}</div>
                   <div className="text-sm font-semibold text-amber-300">Community Rewards</div>
-                  <div className="text-xs text-gray-400 mt-1">50% referral earnings</div>
+                  <div className="text-xs text-gray-400 mt-1">{'50% referral earnings'}</div>
                 </div>
               </div>
             </div>
@@ -833,16 +832,16 @@ export default function AppPage() {
         <main className="max-w-5xl mx-auto p-6">
           {!account && (
             <div className="bg-gradient-to-br from-emerald-900/30 to-teal-900/30 backdrop-blur-sm p-8 rounded-xl mb-6 border border-emerald-500/40 shadow-lg text-center">
-              <div className="text-5xl mb-4">🤖</div>
+              <div className="text-5xl mb-4">{'🤖'}</div>
               <h3 className="text-2xl font-bold text-emerald-300 mb-3">Welcome to MatrixAI</h3>
               <p className="text-gray-300 mb-6 max-w-2xl mx-auto">
                 Get started by purchasing your first AI Agent to unlock staking rewards, referral earnings, and access
                 to the full platform features.
               </p>
               <div className="inline-flex items-center gap-2 text-sm text-emerald-400 bg-emerald-900/30 px-4 py-2 rounded-lg border border-emerald-500/30">
-                <span>↓</span>
+                <span>{'↓'}</span>
                 <span>Connect your wallet to begin</span>
-                <span>↓</span>
+                <span>{'↓'}</span>
               </div>
             </div>
           )}
@@ -974,9 +973,7 @@ export default function AppPage() {
               </div>
               <div className="mt-4 p-3 rounded-lg bg-emerald-900/20 border border-emerald-500/20">
                 <p className="text-xs text-gray-300 leading-relaxed">
-                  <span className="font-semibold text-emerald-400">ℹ️ Note:</span> All external investments are managed
-                  by the AI agent to optimize returns. Share your referral code with others to earn 50% referral
-                  rewards.
+                  <span className="font-semibold text-emerald-400">{'ℹ️ Note:'}</span>{' All external investments are managed by the AI agent to optimize returns. Share your referral code with others to earn 50% referral rewards.'}
                 </p>
               </div>
               <div className="mt-4 bg-gray-800/50 border border-emerald-500/20 rounded-lg p-4">
@@ -1007,7 +1004,7 @@ export default function AppPage() {
                 ) : userInfo.botAccess ? (
                   <div className="space-y-2">
                     <div className="text-sm text-amber-400 bg-amber-900/20 border border-amber-500/30 rounded px-3 py-2">
-                      ℹ️ You have an AI Agent but no referral code yet. Click below to generate your code.
+                      {'ℹ️ You have an AI Agent but no referral code yet. Click below to generate your code.'}
                     </div>
                     <button
                       onClick={generateReferralCode}
@@ -1033,16 +1030,16 @@ export default function AppPage() {
           {/* CHANGE: Show welcome message only if user doesn't have bot access and isn't owner */}
           {account && !isOwner && !userInfo.botAccess && (
             <div className="bg-gradient-to-br from-blue-900/30 to-indigo-900/30 backdrop-blur-sm p-8 rounded-xl mb-6 border border-blue-500/40 shadow-lg text-center">
-              <div className="text-5xl mb-4">🤖</div>
+              <div className="text-5xl mb-4">{'🤖'}</div>
               <h3 className="text-2xl font-bold text-blue-300 mb-3">Welcome to MatrixAI</h3>
               <p className="text-gray-300 mb-6 max-w-2xl mx-auto">
                 Get started by purchasing your first AI Agent to unlock staking rewards, referral earnings, and access
                 to the full platform features.
               </p>
               <div className="inline-flex items-center gap-2 text-sm text-blue-400 bg-blue-900/30 px-4 py-2 rounded-lg border border-blue-500/30">
-                <span>↓</span>
+                <span>{'↓'}</span>
                 <span>Purchase your first AI Agent below</span>
-                <span>↓</span>
+                <span>{'↓'}</span>
               </div>
             </div>
           )}
@@ -1150,9 +1147,7 @@ export default function AppPage() {
               </div>
               <div className="mt-4 p-3 rounded-lg bg-purple-900/20 border border-purple-500/20">
                 <p className="text-xs text-gray-300 leading-relaxed">
-                  <span className="font-semibold text-purple-400">💡 Growing Community:</span> Join{" "}
-                  {formatBalance(totalStaked)} USDT worth of investments on the MatrixAI platform. Earn 0.55% daily
-                  returns on your stake plus 50% referral rewards!
+                  <span className="font-semibold text-purple-400">{'💡 Growing Community:'}</span>{' Join '}{formatBalance(totalStaked)}{' USDT worth of investments on the MatrixAI platform. Earn 0.55% daily returns on your stake plus 50% referral rewards!'}
                 </p>
               </div>
             </div>
@@ -1180,8 +1175,7 @@ export default function AppPage() {
                 </div>
                 <div className="mt-4 p-3 rounded-lg bg-teal-900/20 border border-teal-500/20">
                   <p className="text-xs text-gray-300 leading-relaxed">
-                    <span className="font-semibold text-teal-400">ℹ️ Info:</span> This balance accumulates 2% from all
-                    user deposits. These funds are reserved for community rewards and platform development.
+                    <span className="font-semibold text-teal-400">{'ℹ️ Info:'}</span>{' This balance accumulates 2% from all user deposits. These funds are reserved for community rewards and platform development.'}
                   </p>
                 </div>
               </div>
@@ -1263,7 +1257,7 @@ export default function AppPage() {
 
                     {hasFreeBot !== null && (
                       <p className={`text-sm font-mono ${hasFreeBot ? "text-emerald-400" : "text-red-400"}`}>
-                        {hasFreeBot ? "✅ This address already has a free bot." : "❌ No free bot assigned yet."}
+                        {hasFreeBot ? '✅ This address already has a free bot.' : '❌ No free bot assigned yet.'}
                       </p>
                     )}
                   </div>
@@ -1435,7 +1429,7 @@ export default function AppPage() {
                 onClick={() => setShowWalletSelector(false)}
                 className="text-gray-400 hover:text-white transition-colors"
               >
-                ✕
+                {'✕'}
               </button>
             </div>
             <div className="space-y-2">
