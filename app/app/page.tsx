@@ -190,8 +190,7 @@ export default function AppPage() {
         return
       }
 
-      // Give the extension time to initialize
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      await new Promise((resolve) => setTimeout(resolve, 300))
 
       console.log("[v0] Found saved wallet, attempting to reconnect...")
       try {
@@ -215,10 +214,67 @@ export default function AppPage() {
       }
     }
 
-    // Delay execution to ensure wallet extensions are loaded
-    const timer = setTimeout(reconnectWallet, 1000)
+    const timer = setTimeout(reconnectWallet, 500)
     return () => clearTimeout(timer)
   }, [])
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.ethereum || !account) {
+      return
+    }
+
+    const handleAccountsChanged = (accounts: string[]) => {
+      console.log("[v0] Accounts changed:", accounts)
+      if (accounts.length === 0) {
+        // User disconnected wallet
+        console.log("[v0] Wallet disconnected")
+        setAccount(null)
+        setMatrix(null)
+        setUsdt(null)
+        localStorage.removeItem("connectedWallet")
+        localStorage.removeItem("connectedProvider")
+      } else if (accounts[0].toLowerCase() !== account.toLowerCase()) {
+        // User switched accounts
+        console.log("[v0] Account switched, reconnecting...")
+        connectWithProvider(window.ethereum)
+      }
+    }
+
+    const handleChainChanged = (chainId: string) => {
+      console.log("[v0] Chain changed:", chainId)
+      setCurrentChainId(Number(chainId))
+      const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
+      setIsCorrectNetwork(Number(chainId) === expectedChainId)
+      // Reconnect when chain changes to refresh data
+      if (Number(chainId) === expectedChainId) {
+        window.location.reload()
+      }
+    }
+
+    const handleDisconnect = () => {
+      console.log("[v0] Wallet disconnected")
+      setAccount(null)
+      setMatrix(null)
+      setUsdt(null)
+      localStorage.removeItem("connectedWallet")
+      localStorage.removeItem("connectedProvider")
+    }
+
+    // Add event listeners
+    window.ethereum.on("accountsChanged", handleAccountsChanged)
+    window.ethereum.on("chainChanged", handleChainChanged)
+    window.ethereum.on("disconnect", handleDisconnect)
+
+    // Cleanup on unmount
+    return () => {
+      if (window.ethereum.removeListener) {
+        window.ethereum.removeListener("accountsChanged", handleAccountsChanged)
+        window.ethereum.removeListener("chainChanged", handleChainChanged)
+        window.ethereum.removeListener("disconnect", handleDisconnect)
+      }
+    }
+  }, [account])
+
 
   function detectWallets() {
     const wallets: Array<{ name: string; provider: any }> = []
