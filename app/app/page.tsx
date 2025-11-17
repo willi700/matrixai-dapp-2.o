@@ -100,9 +100,15 @@ export default function AppPage() {
       }
 
       const chainId = await provider.request({ method: "eth_chainId" })
-      setCurrentChainId(Number(chainId))
+      const currentChain = Number(chainId)
+      setCurrentChainId(currentChain)
       const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
-      setIsCorrectNetwork(Number(chainId) === expectedChainId)
+      
+      console.log("[v0] Current chain ID:", currentChain)
+      console.log("[v0] Expected chain ID:", expectedChainId)
+      console.log("[v0] Chain IDs match:", currentChain === expectedChainId)
+      
+      setIsCorrectNetwork(currentChain === expectedChainId)
 
       let accounts
       try {
@@ -251,12 +257,15 @@ export default function AppPage() {
     }
 
     const handleChainChanged = (chainId: string) => {
-      console.log("[v0] Chain changed:", chainId)
-      setCurrentChainId(Number(chainId))
+      const newChainId = Number(chainId)
+      console.log("[v0] Chain changed to:", newChainId)
+      setCurrentChainId(newChainId)
       const expectedChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56")
-      setIsCorrectNetwork(Number(chainId) === expectedChainId)
+      const isCorrect = newChainId === expectedChainId
+      console.log("[v0] Is correct network:", isCorrect)
+      setIsCorrectNetwork(isCorrect)
       // Reconnect when chain changes to refresh data
-      if (Number(chainId) === expectedChainId) {
+      if (isCorrect) {
         window.location.reload()
       }
     }
