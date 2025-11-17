@@ -483,7 +483,7 @@ const ERC20_ABI = [
 ]
 
 export function getContracts(signerOrProvider: any) {
-  const matrixAddr = "0x58A1FC9B8872eaF0230243C01940b2053207Ec37"
+  const matrixAddr = "0xa5605a68994e4b0F78a81bbA8A97f08D1BbA2605"
   const usdtAddr = "0x55d398326f99059fF775485246999027B3197955" // BSC Mainnet USDT
 
   console.log("[v0] Using hardcoded contract addresses:", { matrixAddr, usdtAddr })
