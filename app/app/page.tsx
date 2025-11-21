@@ -992,16 +992,23 @@ export default function AppPage() {
                           type="number"
                           value={depositAmount}
                           onChange={(e) => setDepositAmount(e.target.value)}
-                          className="w-full bg-gray-800 border border-emerald-500/30 rounded-lg px-4 py-2 text-white"
+                          disabled={!userInfo.botAccess}
+                          className="w-full bg-gray-800 border border-emerald-500/30 rounded-lg px-4 py-2 text-white disabled:bg-gray-700 disabled:cursor-not-allowed"
                           placeholder="Enter amount"
                         />
                       </div>
                       <button
                         onClick={deposit}
-                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-lg font-semibold transition-all"
+                        disabled={!userInfo.botAccess}
+                        className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-3 rounded-lg font-semibold transition-all"
                       >
-                        Stake USDT
+                        {userInfo.botAccess ? "Stake USDT" : "AI Agent Required to Stake"}
                       </button>
+                      {!userInfo.botAccess && (
+                        <p className="text-sm text-amber-400 text-center">
+                          Purchase an AI Agent or receive a free bot from admin to start staking
+                        </p>
+                      )}
                     </div>
                   </div>
 
