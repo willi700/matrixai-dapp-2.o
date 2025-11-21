@@ -482,16 +482,16 @@ const ERC20_ABI = [
   },
 ]
 
-export function getContracts(signerOrProvider: any) {
-  const matrixAddr = "0xa5605a68994e4b0F78a81bbA8A97f08D1BbA2605"
-  const usdtAddr = "0x55d398326f99059fF775485246999027B3197955" // BSC Mainnet USDT
+export function getContracts(signerOrProvider: any, matrixAddr?: string, usdtAddr?: string) {
+  const finalMatrixAddr = matrixAddr || "0xa5605a68994e4b0F78a81bbA8A97f08D1BbA2605"
+  const finalUsdtAddr = usdtAddr || "0x55d398326f99059fF775485246999027B3197955" // BSC Mainnet USDT
 
-  console.log("[v0] Using hardcoded contract addresses:", { matrixAddr, usdtAddr })
+  console.log("[v0] Using contract addresses:", { matrixAddr: finalMatrixAddr, usdtAddr: finalUsdtAddr })
 
-  const matrix = new ethers.Contract(matrixAddr, MATRIXAI_ABI, signerOrProvider)
-  const usdt = new ethers.Contract(usdtAddr, ERC20_ABI, signerOrProvider)
+  const matrix = new ethers.Contract(finalMatrixAddr, MATRIXAI_ABI, signerOrProvider)
+  const usdt = new ethers.Contract(finalUsdtAddr, ERC20_ABI, signerOrProvider)
 
-  return { matrix, usdt, matrixAddress: matrixAddr, usdtAddress: usdtAddr }
+  return { matrixContract: matrix, usdtContract: usdt, matrixAddress: finalMatrixAddr, usdtAddress: finalUsdtAddr }
 }
 
 export async function toUnits(value: string | number, decimals = 18) {
