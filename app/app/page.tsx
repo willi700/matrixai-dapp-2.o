@@ -923,60 +923,62 @@ export default function AppPage() {
                   </div>
 
                   {/* Rest of the dashboard sections */}
-                  {userReferralCode && (
-                    <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-6">
-                      <h3 className="text-xl font-bold text-purple-300 mb-4">{"🔗 Your Referral Link"}</h3>
-                      <div className="bg-gray-900/50 p-3 rounded border border-purple-500/20 mb-3">
-                        <input
-                          type="text"
-                          value={`${typeof window !== "undefined" ? window.location.origin : ""}/app?ref=${userReferralCode}`}
-                          readOnly
-                          className="w-full bg-transparent text-purple-200 text-sm font-mono outline-none"
-                        />
-                      </div>
-                      <p className="text-sm text-gray-400">
-                        {"Earn 50% commission ("}
-                        {formatBalance(String(Number(botPrice) / 2))}
-                        {" USDT) for each AI Agent purchased using your code!"}
-                      </p>
-                      <div className="mt-4 grid md:grid-cols-2 gap-4">
-                        <div className="bg-gray-900/30 p-3 rounded">
-                          <div className="text-sm text-gray-400">Total Referrals</div>
-                          <div className="text-2xl font-bold text-purple-300">{referralCount}</div>
+                  <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-6">
+                    <h3 className="text-xl font-bold text-purple-300 mb-4">
+                      {userReferralCode ? "🔗 Your Referral Link" : "⚠️ Generate Referral Code"}
+                    </h3>
+
+                    {userReferralCode ? (
+                      <>
+                        <div className="bg-gray-900/50 p-3 rounded border border-purple-500/20 mb-3">
+                          <input
+                            type="text"
+                            value={`${typeof window !== "undefined" ? window.location.origin : ""}/app?ref=${userReferralCode}`}
+                            readOnly
+                            className="w-full bg-transparent text-purple-200 text-sm font-mono outline-none"
+                          />
                         </div>
-                        <div className="bg-gray-900/30 p-3 rounded">
-                          <div className="text-sm text-gray-400">Pending Rewards</div>
-                          <div className="text-2xl font-bold text-amber-300">
-                            {formatBalance(userInfo.pendingReferral)} USDT
+                        <p className="text-sm text-gray-400">
+                          Earn 50% commission ({formatBalance(String(Number(botPrice) / 2))} USDT) for each AI Agent
+                          purchased using your code!
+                        </p>
+                        <div className="mt-4 grid md:grid-cols-2 gap-4">
+                          <div className="bg-gray-900/30 p-3 rounded">
+                            <div className="text-sm text-gray-400">Total Referrals</div>
+                            <div className="text-2xl font-bold text-purple-300">{referralCount}</div>
+                          </div>
+                          <div className="bg-gray-900/30 p-3 rounded">
+                            <div className="text-sm text-gray-400">Pending Rewards</div>
+                            <div className="text-2xl font-bold text-amber-300">
+                              {formatBalance(userInfo.pendingReferral)} USDT
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      {Number(userInfo.pendingReferral) > 0 && (
                         <button
                           onClick={claimReferral}
-                          className="mt-4 w-full bg-purple-600 hover:bg-purple-700 text-white py-2 rounded-lg transition-all"
+                          disabled={Number(userInfo.pendingReferral) <= 0}
+                          className="mt-4 w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2 rounded-lg transition-all"
                         >
-                          Claim Referral Rewards
+                          {Number(userInfo.pendingReferral) > 0 ? "Claim Referral Rewards" : "No Rewards to Claim"}
                         </button>
-                      )}
-                    </div>
-                  )}
-
-                  {!userReferralCode && userInfo.botAccess && (
-                    <div className="bg-amber-900/20 border border-amber-500/30 rounded-lg p-6">
-                      <h3 className="text-xl font-bold text-amber-300 mb-2">{"⚠️ Generate Referral Code"}</h3>
-                      <p className="text-gray-300 mb-4">
-                        You have an AI Agent but no referral code yet. Generate your code to start earning referral
-                        rewards!
-                      </p>
-                      <button
-                        onClick={generateReferralCode}
-                        className="bg-amber-600 hover:bg-amber-700 text-white px-6 py-2 rounded-lg transition-all"
-                      >
-                        Generate My Referral Code
-                      </button>
-                    </div>
-                  )}
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-gray-300 mb-4">
+                          {userInfo.botAccess
+                            ? "You have an AI Agent but no referral code yet. Generate your code to start earning referral rewards!"
+                            : "Purchase an AI Agent first to generate your referral code and start earning commissions!"}
+                        </p>
+                        <button
+                          onClick={generateReferralCode}
+                          disabled={!userInfo.botAccess}
+                          className="bg-amber-600 hover:bg-amber-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white px-6 py-2 rounded-lg transition-all"
+                        >
+                          {userInfo.botAccess ? "Generate My Referral Code" : "AI Agent Required"}
+                        </button>
+                      </>
+                    )}
+                  </div>
 
                   {/* Staking section */}
                   <div className="bg-gray-900/50 border border-emerald-500/30 rounded-lg p-6">
