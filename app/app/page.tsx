@@ -70,6 +70,7 @@ export default function AppPage() {
 
   const [isMobile, setIsMobile] = useState(false)
   const [showMobileInstructions, setShowMobileInstructions] = useState(false)
+  const [contractValidationError, setContractValidationError] = useState<string | null>(null)
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -99,6 +100,7 @@ export default function AppPage() {
   const connectWithProvider = async (provider: any) => {
     setIsConnecting(true)
     setError("")
+    setContractValidationError(null) // Clear contract validation errors on new connection attempt
 
     try {
       console.log("[v0] === Mainnet Configuration ===")
@@ -167,6 +169,8 @@ export default function AppPage() {
 
       // Load user data
       await refreshUser(matrixContract, addr)
+
+      await validateContract(matrixContract, matAddr)
 
       setShowWalletSelector(false)
       setIsConnecting(false)
@@ -346,6 +350,38 @@ export default function AppPage() {
     } catch (e: any) {
       console.error("[v0] Network switch error:", e)
       setError("Failed to switch network. Please switch manually to BSC Mainnet.")
+    }
+  }
+
+  async function validateContract(matrixContract: any, contractAddr: string) {
+    try {
+      console.log("[v0] === Validating Contract Deployment ===")
+      console.log("[v0] Contract address:", contractAddr)
+
+      // Test critical view functions
+      const [owner, botPrice, minDeposit, totalStaked, paused] = await Promise.all([
+        matrixContract.owner(),
+        matrixContract.botPrice(),
+        matrixContract.minDeposit(),
+        matrixContract.totalStaked(),
+        matrixContract.paused(),
+      ])
+
+      console.log("[v0] Contract validation successful!")
+      console.log("  - Owner:", owner)
+      console.log("  - Bot Price:", ethers.formatUnits(botPrice, 18), "USDT")
+      console.log("  - Min Deposit:", ethers.formatUnits(minDeposit, 18), "USDT")
+      console.log("  - Total Staked:", ethers.formatUnits(totalStaked, 18), "USDT")
+      console.log("  - Paused:", paused)
+
+      setContractValidationError(null)
+      return true
+    } catch (e: any) {
+      console.error("[v0] Contract validation failed:", e)
+      const errorMsg = `Contract validation failed at ${contractAddr}. The contract may not be deployed on BSC Mainnet or has a different ABI. Error: ${e.message}`
+      setContractValidationError(errorMsg)
+      setError(errorMsg)
+      return false
     }
   }
 
@@ -850,7 +886,16 @@ export default function AppPage() {
             </div>
           ) : (
             <>
-              {userInfo.botAccess || Number(userInfo.stakeAmount) > 0 || userReferralCode ? (
+              {/* Display contract validation error if it exists */}
+              {contractValidationError && (
+                <div className="bg-red-900/30 border border-red-500/40 rounded-lg p-6 mb-4">
+                  <h3 className="text-xl font-bold text-red-300 mb-2">{"⚠️ Contract Validation Failed"}</h3>
+                  <p className="text-red-300">{contractValidationError}</p>
+                </div>
+              )}
+
+              {/* Main Dashboard - Show to all connected users on mainnet */}
+              {account && isCorrectNetwork && !contractValidationError ? (
                 <div className="space-y-6">
                   {/* Dashboard content */}
                   <div className="grid md:grid-cols-3 gap-4">
