@@ -72,14 +72,6 @@ export default function AppPage() {
   const [showMobileInstructions, setShowMobileInstructions] = useState(false)
 
   useEffect(() => {
-    console.log("[v0] === Environment Variables Check ===")
-    console.log("[v0] NEXT_PUBLIC_CHAIN_ID:", process.env.NEXT_PUBLIC_CHAIN_ID)
-    console.log("[v0] NEXT_PUBLIC_MATRIXAI_ADDRESS:", process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS)
-    console.log("[v0] NEXT_PUBLIC_USDT_ADDRESS:", process.env.NEXT_PUBLIC_USDT_ADDRESS)
-    console.log("[v0] Expected Chain ID (parsed):", Number(process.env.NEXT_PUBLIC_CHAIN_ID || "56"))
-  }, [])
-
-  useEffect(() => {
     if (typeof window !== "undefined") {
       const checkMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
       setIsMobile(checkMobile)
