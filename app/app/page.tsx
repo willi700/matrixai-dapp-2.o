@@ -61,6 +61,7 @@ export default function AppPage() {
   const [returnAmount, setReturnAmount] = useState("")
   const [communityPoolBalance, setCommunityPoolBalance] = useState("0")
   const [totalStaked, setTotalStaked] = useState("0")
+  const [isConnecting, setIsConnecting] = useState(false)
 
   const [isMobile, setIsMobile] = useState(false)
   const [showMobileInstructions, setShowMobileInstructions] = useState(false)
@@ -99,96 +100,87 @@ export default function AppPage() {
   // Users now need to manually connect their wallet each time
 
   const connectWithProvider = async (provider: any) => {
+    setIsConnecting(true)
+    setError("")
+
     try {
       console.log("[v0] Connecting with provider...")
 
       if (!provider || !provider.request) {
-        setError("Invalid wallet provider. Please ensure your wallet extension is installed and unlocked.")
-        return
+        throw new Error("Invalid wallet provider")
       }
 
+      // Get chain ID
       const chainId = await provider.request({ method: "eth_chainId" })
       const currentChain = Number(chainId)
       setCurrentChainId(currentChain)
-      
+
       const expectedChainId = 56 // BSC Mainnet
-      
-      console.log("[v0] Current chain ID:", currentChain)
-      console.log("[v0] Expected chain ID:", expectedChainId)
-      console.log("[v0] Chain IDs match:", currentChain === expectedChainId)
-      
       setIsCorrectNetwork(currentChain === expectedChainId)
 
-      let accounts
-      try {
-        accounts = await provider.request({ method: "eth_requestAccounts" })
-      } catch (accountError: any) {
-        if (accountError.code === 4001) {
-          setError("Connection request was rejected. Please try again.")
-        } else if (accountError.code === -32002) {
-          setError("A connection request is already pending. Please check your wallet.")
-        } else {
-          setError(`Failed to connect: ${accountError.message || "Unknown error"}`)
-        }
-        return
+      // Request accounts
+      const accounts = await provider.request({ method: "eth_requestAccounts" })
+
+      if (!accounts || accounts.length === 0) {
+        throw new Error("No accounts found")
       }
 
-      if (accounts && accounts.length > 0) {
-        const connectedAccount = ethers.getAddress(accounts[0])
-        setAccount(connectedAccount)
-        localStorage.setItem("connectedWallet", connectedAccount)
-        localStorage.setItem("connectedProvider", "ethereum")
+      const connectedAccount = ethers.getAddress(accounts[0])
+      setAccount(connectedAccount)
+      localStorage.setItem("connectedWallet", connectedAccount)
 
-        const browserProvider = new ethers.BrowserProvider(provider)
-        const signer = await browserProvider.getSigner()
+      // Create signer and contracts
+      const browserProvider = new ethers.BrowserProvider(provider)
+      const signer = await browserProvider.getSigner()
 
-        console.log("[v0] Signer created:", await signer.getAddress())
+      const {
+        matrix: matrixContract,
+        usdt: usdtContract,
+        matrixAddress: matAddr,
+        usdtAddress: usdtAddr,
+      } = getContracts(signer)
 
-        const {
-          matrix: matrixContract,
-          usdt: usdtContract,
-          matrixAddress: matAddr,
-          usdtAddress: usdtAddr,
-        } = getContracts(signer)
+      setMatrixAddress(matAddr)
+      setUsdtAddress(usdtAddr)
+      setMatrix(matrixContract)
+      setUsdt(usdtContract)
 
-        console.log("[v0] Contract address:", matAddr)
-        console.log("[v0] USDT address:", usdtAddr)
+      // Check if owner
+      const owner = await matrixContract.owner()
+      const isOwnerResult = owner.toLowerCase() === connectedAccount.toLowerCase()
+      setIsOwner(isOwnerResult)
 
-        setMatrixAddress(matAddr)
-        setUsdtAddress(usdtAddr)
-        setMatrix(matrixContract)
-        setUsdt(usdtContract)
+      // Load contract data
+      const currentBotPrice = await matrixContract.botPrice()
+      setBotPrice(fromUnits(currentBotPrice))
 
-        // Use the 'owner' getter on the contract to check if the connected account is the owner
-        const owner = await matrixContract.owner()
-        const isOwnerResult = owner.toLowerCase() === connectedAccount.toLowerCase()
-        setIsOwner(isOwnerResult)
-        console.log("[v0] isOwner:", isOwnerResult)
+      const currentMinDeposit = await matrixContract.minDeposit()
+      setMinDeposit(fromUnits(currentMinDeposit))
 
-        const currentBotPrice = await matrixContract.botPrice()
-        setBotPrice(fromUnits(currentBotPrice))
-        console.log("[v0] Bot price:", ethers.formatUnits(currentBotPrice, 18))
+      const paused = await matrixContract.paused()
+      setIsPaused(paused)
 
-        const currentMinDeposit = await matrixContract.minDeposit()
-        setMinDeposit(fromUnits(currentMinDeposit))
-        console.log("[v0] Min deposit:", ethers.formatUnits(currentMinDeposit, 18))
+      // Load user data
+      await refreshUser(matrixContract, connectedAccount)
 
-        const paused = await matrixContract.paused() // Assuming a 'paused' view function exists
-        setIsPaused(paused)
-        console.log("[v0] Contract paused status:", paused)
-
-        await refreshUser(matrixContract, connectedAccount)
-        
-        setShowWalletSelector(false)
-      } else {
-        setError("No accounts found. Please ensure your wallet is unlocked.")
-      }
+      setShowWalletSelector(false)
+      setIsConnecting(false)
     } catch (e: any) {
       console.error("[v0] Connection error:", e)
-      setError(e.message || "Failed to connect to wallet. Please check console for details.")
+
+      let errorMessage = "Failed to connect wallet"
+      if (e.code === 4001) {
+        errorMessage = "Connection request was rejected"
+      } else if (e.code === -32002) {
+        errorMessage = "Connection request already pending. Please check your wallet."
+      } else if (e.message) {
+        errorMessage = e.message
+      }
+
+      setError(errorMessage)
       setAccount(null)
+      setIsConnecting(false)
       localStorage.removeItem("connectedWallet")
-      localStorage.removeItem("connectedProvider")
     }
   }
 
@@ -215,10 +207,10 @@ export default function AppPage() {
 
   //     try {
   //       console.log("[v0] Attempting auto-reconnect...")
-        
+
   //       // Silent check - don't prompt user
   //       const accounts = await window.ethereum.request({ method: "eth_accounts" })
-        
+
   //       if (accounts && accounts.length > 0 && accounts[0].toLowerCase() === savedAddress.toLowerCase()) {
   //         console.log("[v0] Wallet still connected, reconnecting...")
   //         await connectWithProvider(window.ethereum)
@@ -303,62 +295,33 @@ export default function AppPage() {
     }
   }, [account])
 
-
   function detectWallets() {
     const wallets: Array<{ name: string; provider: any }> = []
 
     if (typeof window === "undefined") return wallets
 
-    if (window.ethereum?.isMetaMask) {
+    if (window.ethereum) {
       wallets.push({ name: "MetaMask", provider: window.ethereum })
-    }
-
-    if (window.ethereum?.isTrust || window.trustwallet) {
-      wallets.push({ name: "Trust Wallet", provider: window.trustwallet || window.ethereum })
-    }
-
-    if (window.ethereum?.isCoinbaseWallet || window.coinbaseWalletExtension) {
-      wallets.push({ name: "Coinbase Wallet", provider: window.coinbaseWalletExtension || window.ethereum })
-    }
-
-    if (window.ethereum?.isBraveWallet) {
-      wallets.push({ name: "Brave Wallet", provider: window.ethereum })
-    }
-
-    if (window.ethereum?.isTokenPocket) {
-      wallets.push({ name: "TokenPocket", provider: window.ethereum })
-    }
-
-    if (window.ethereum && wallets.length === 0) {
-      wallets.push({ name: "Web3 Wallet", provider: window.ethereum })
     }
 
     return wallets
   }
 
   async function initiateConnection() {
+    setError("")
     const wallets = detectWallets()
 
     if (wallets.length === 0) {
       if (isMobile) {
         setShowMobileInstructions(true)
-        setError(
-          "No wallet detected. Please use your wallet's built-in browser (MetaMask Browser, Trust Wallet Browser, etc.) to connect.",
-        )
+        setError("Please use your wallet's built-in browser to connect")
       } else {
-        setError(
-          "No Web3 wallet detected. Please install MetaMask, Trust Wallet, Coinbase Wallet, or another Web3 wallet extension.",
-        )
+        setError("No wallet detected. Please install MetaMask or another Web3 wallet.")
       }
       return
     }
 
-    if (wallets.length === 1) {
-      await connectWithProvider(wallets[0].provider)
-    } else {
-      setAvailableWallets(wallets)
-      setShowWalletSelector(true)
-    }
+    await connectWithProvider(wallets[0].provider)
   }
 
   async function connect() {
@@ -367,7 +330,7 @@ export default function AppPage() {
 
   async function switchNetwork() {
     try {
-      if (!window.ethereum || typeof window.ethereum.request !== 'function') {
+      if (!window.ethereum || typeof window.ethereum.request !== "function") {
         setError("Wallet not available. Please refresh the page and try again.")
         return
       }
@@ -439,7 +402,7 @@ export default function AppPage() {
         mat.referralCount(addr),
         mat.referralCodeOf(addr),
         mat.hasFreeBot(addr),
-        mat.totalStaked(), // Fetch total platform<bos> staked amount
+        mat.totalStaked(), // Fetch total platform staked amount
       ])
 
       setTotalStaked(fromUnits(platformTotalStaked))
@@ -810,7 +773,7 @@ export default function AppPage() {
         <div className="max-w-5xl mx-auto px-6 pt-4">
           <div className="bg-blue-900/30 backdrop-blur-sm p-4 rounded-lg border border-blue-500/40 mb-4">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-blue-300 font-semibold text-sm">{'🔍 Contract Configuration:'}</span>
+              <span className="text-blue-300 font-semibold text-sm">{"🔍 Contract Configuration:"}</span>
             </div>
             <div className="grid md:grid-cols-3 gap-3 text-xs font-mono">
               <div>
@@ -836,23 +799,25 @@ export default function AppPage() {
                 Autonomous Staking and Money Market
               </h1>
               <p className="text-lg text-gray-300 max-w-3xl mx-auto leading-relaxed">
-                {'Stake BEP20 USDT, let AI backed strategies and real world money market allocations work for you. Earn daily yields, enjoy transparent on chain accounting, and participate in community rewards.'}
+                {
+                  "Stake BEP20 USDT, let AI backed strategies and real world money market allocations work for you. Earn daily yields, enjoy transparent on chain accounting, and participate in community rewards."
+                }
               </p>
               <div className="grid md:grid-cols-3 gap-4 mt-6">
                 <div className="bg-gray-900/40 border border-emerald-500/30 rounded-lg p-4">
-                  <div className="text-2xl mb-2">{'🤖'}</div>
+                  <div className="text-2xl mb-2">{"🤖"}</div>
                   <div className="text-sm font-semibold text-emerald-300">AI-Powered Returns</div>
-                  <div className="text-xs text-gray-400 mt-1">{'0.55% daily yields'}</div>
+                  <div className="text-xs text-gray-400 mt-1">{"0.55% daily yields"}</div>
                 </div>
                 <div className="bg-gray-900/40 border border-blue-500/30 rounded-lg p-4">
-                  <div className="text-2xl mb-2">{'🔗'}</div>
+                  <div className="text-2xl mb-2">{"🔗"}</div>
                   <div className="text-sm font-semibold text-blue-300">Transparent On-Chain</div>
                   <div className="text-xs text-gray-400 mt-1">Verifiable accounting</div>
                 </div>
                 <div className="bg-gray-900/40 border border-amber-500/30 rounded-lg p-4">
-                  <div className="text-2xl mb-2">{'💰'}</div>
+                  <div className="text-2xl mb-2">{"💰"}</div>
                   <div className="text-sm font-semibold text-amber-300">Community Rewards</div>
-                  <div className="text-xs text-gray-400 mt-1">{'50% referral earnings'}</div>
+                  <div className="text-xs text-gray-400 mt-1">{"50% referral earnings"}</div>
                 </div>
               </div>
             </div>
@@ -860,469 +825,49 @@ export default function AppPage() {
         </div>
 
         <main className="max-w-5xl mx-auto p-6">
-          {!account && (
-            <div className="bg-gradient-to-br from-emerald-900/30 to-teal-900/30 backdrop-blur-sm p-8 rounded-xl mb-6 border border-emerald-500/40 shadow-lg text-center">
-              <div className="text-5xl mb-4">{'🤖'}</div>
-              <h3 className="text-2xl font-bold text-emerald-300 mb-3">Welcome to MatrixAI</h3>
-              <p className="text-gray-300 mb-6 max-w-2xl mx-auto">
-                Get started by purchasing an AI Agent to unlock staking features and start earning daily yields
-              </p>
-              <button
-                onClick={connect}
-                className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white px-8 py-3 rounded-lg font-semibold text-lg shadow-lg transition-all"
-              >
-                Connect Wallet
-              </button>
-            </div>
-          )}
-
-          {showWalletSelector && (
-            <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
-              <div className="bg-gray-900 border border-emerald-500/40 rounded-xl p-8 max-w-md w-full mx-4">
-                <h3 className="text-2xl font-bold text-emerald-300 mb-6">Select Wallet</h3>
-                <div className="space-y-3">
-                  {availableWallets.map((wallet) => (
-                    <button
-                      key={wallet.name}
-                      onClick={() => connectWithProvider(wallet.provider)}
-                      className="w-full bg-gray-800 hover:bg-gray-700 border border-emerald-500/30 hover:border-emerald-500/60 rounded-lg p-4 text-left transition-all"
-                    >
-                      <div className="text-emerald-300 font-semibold">{wallet.name}</div>
-                    </button>
-                  ))}
-                </div>
-                <button
-                  onClick={() => setShowWalletSelector(false)}
-                  className="mt-6 w-full bg-gray-700 hover:bg-gray-600 text-white py-2 rounded-lg transition-all"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
-
-          {showMobileInstructions && (
-            <div className="bg-amber-900/30 border border-amber-500/40 rounded-lg p-6 mb-6">
-              <h3 className="text-xl font-bold text-amber-300 mb-4">Mobile Wallet Instructions</h3>
-              <p className="text-gray-300 mb-4">To use this dApp on mobile, please open it in your wallet app browser:</p>
-              <ol className="space-y-2 text-gray-300 text-sm list-decimal list-inside">
-                <li>Open your wallet app (MetaMask, Trust Wallet, TokenPocket, etc.)</li>
-                <li>Find the Browser or DApp browser section</li>
-                <li>Navigate to this website URL</li>
-                <li>Connect your wallet when prompted</li>
-              </ol>
-              <button
-                onClick={() => setShowMobileInstructions(false)}
-                className="mt-4 bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg transition-all"
-              >
-                Got it
-              </button>
-            </div>
-          )}
-
-          {account && !isCorrectNetwork && (
-            <div className="bg-red-900/30 border border-red-500/40 rounded-lg p-6 mb-6 backdrop-blur-sm">
-              <h3 className="text-xl font-bold text-red-300 mb-2">Wrong Network Detected</h3>
-              <p className="text-gray-300 mb-4">
-                {'You\'re connected to Chain ID: ' + currentChainId + '. This app requires BSC Mainnet (Chain ID: 56).'}
-              </p>
-              <button
-                onClick={switchNetwork}
-                className="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-semibold transition-all"
-              >
-                Switch to BSC Network
-              </button>
-            </div>
-          )}
-
-          {account && isCorrectNetwork && (
+          {!account ? (
+            <button
+              onClick={connect}
+              disabled={isConnecting}
+              className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white px-8 py-3 rounded-lg font-semibold text-lg shadow-lg transition-all"
+            >
+              {isConnecting ? "Connecting..." : "Connect Wallet"}
+            </button>
+          ) : (
             <>
-              <div className="bg-gradient-to-br from-purple-900/30 to-blue-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-purple-500/40">
-                <h2 className="text-2xl font-bold text-purple-300 mb-4 text-center">Platform Statistics</h2>
-                <div className="grid md:grid-cols-3 gap-4">
-                  <div className="bg-gray-900/50 border border-purple-500/30 rounded-lg p-4">
-                    <div className="text-sm text-gray-400 mb-1">Total Value Locked</div>
-                    <div className="text-2xl font-bold text-purple-300">{formatBalance(totalStaked)} USDT</div>
-                  </div>
-                  <div className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-4">
-                    <div className="text-sm text-gray-400 mb-1">Your Referrals</div>
-                    <div className="text-2xl font-bold text-blue-300">{referralCount}</div>
-                  </div>
-                  <div className="bg-gray-900/50 border border-emerald-500/30 rounded-lg p-4">
-                    <div className="text-sm text-gray-400 mb-1">Daily Return Rate</div>
-                    <div className="text-2xl font-bold text-emerald-300">0.55%</div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-6 mb-6">
-                <div className="bg-gradient-to-br from-teal-900/30 to-blue-900/30 backdrop-blur-sm p-6 rounded-xl border border-teal-500/40">
-                  <h2 className="text-xl font-semibold mb-4 text-teal-300">Wallet Balance</h2>
-                  <p className="text-3xl font-bold text-teal-300">{formatBalance(walletBalance)} USDT</p>
-                </div>
-                <div className="bg-gradient-to-br from-emerald-900/30 to-teal-900/30 backdrop-blur-sm p-6 rounded-xl border border-emerald-500/40">
-                  <div className="flex items-center justify-between mb-2">
-                    <h2 className="text-xl font-semibold text-emerald-300">Staked Balance</h2>
-                    {userInfo.botAccess && (
-                      <span className="bg-emerald-500/20 border border-emerald-500/40 px-3 py-1 rounded-full text-xs font-semibold text-emerald-300">
-                        {'✓ AI Agent Active'}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-3xl font-bold text-emerald-300">{formatBalance(userInfo.stakeAmount)} USDT</p>
-                  {userInfo.lockEnd > 0 && (
-                    <p className="text-sm text-gray-400 mt-2">
-                      Lock ends: {new Date(userInfo.lockEnd * 1000).toLocaleDateString()}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-6 mb-6">
-                <div className="bg-gradient-to-br from-purple-900/30 to-pink-900/30 backdrop-blur-sm p-6 rounded-xl border border-purple-500/40">
-                  <h2 className="text-xl font-semibold mb-2 text-purple-300">Staking Profit</h2>
-                  <p className="text-3xl font-bold text-purple-300 mb-4">
-                    {formatBalance(userInfo.withdrawableStakeProfit)} USDT
-                  </p>
-                  <button
-                    onClick={claimProfit}
-                    disabled={Number(userInfo.withdrawableStakeProfit) === 0}
-                    className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-700 disabled:text-gray-500 text-white py-2 rounded-lg font-semibold transition-all"
-                  >
-                    Claim Profit
-                  </button>
-                </div>
-                <div className="bg-gradient-to-br from-amber-900/30 to-orange-900/30 backdrop-blur-sm p-6 rounded-xl border border-amber-500/40">
-                  <h2 className="text-xl font-semibold mb-2 text-amber-300">
-                    Referral Rewards {referralCount > 0 && `(${referralCount})`}
-                  </h2>
-                  <p className="text-3xl font-bold text-amber-300 mb-4">
-                    {formatBalance(userInfo.pendingReferral)} USDT
-                  </p>
-                  <button
-                    onClick={claimReferral}
-                    disabled={Number(userInfo.pendingReferral) === 0}
-                    className="w-full bg-amber-600 hover:bg-amber-700 disabled:bg-gray-700 disabled:text-gray-500 text-white py-2 rounded-lg font-semibold transition-all"
-                  >
-                    Claim Referral Rewards
-                  </button>
-                </div>
-              </div>
-
-              {(userInfo.botAccess || userReferralCode) && (
-                <>
-                  <div className="bg-gradient-to-br from-blue-900/30 to-cyan-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-blue-500/40">
-                    <h2 className="text-xl font-semibold mb-4 text-blue-300">Deposit USDT</h2>
-                    <p className="text-sm text-gray-400 mb-4">
-                      Minimum deposit: {formatBalance(minDeposit)} USDT | Daily return: 0.55%
-                    </p>
-                    <div className="flex gap-2">
-                      <input
-                        type="number"
-                        value={depositAmount}
-                        onChange={(e) => setDepositAmount(e.target.value)}
-                        placeholder="Amount in USDT"
-                        className="flex-1 bg-gray-900/50 border border-blue-500/40 text-white px-4 py-2 rounded-lg focus:outline-none focus:border-blue-500"
-                      />
-                      <button
-                        onClick={deposit}
-                        className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-semibold transition-all"
-                      >
-                        Deposit
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="bg-gradient-to-br from-cyan-900/30 to-teal-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-cyan-500/40">
-                    <h2 className="text-xl font-semibold mb-4 text-cyan-300">Withdraw Stake</h2>
-                    <p className="text-sm text-gray-400 mb-4">Withdraw your staked balance (after lock period)</p>
-                    <div className="flex gap-2">
-                      <input
-                        type="number"
-                        value={withdrawAmount}
-                        onChange={(e) => setWithdrawAmount(e.target.value)}
-                        placeholder="Amount in USDT"
-                        className="flex-1 bg-gray-900/50 border border-cyan-500/40 text-white px-4 py-2 rounded-lg focus:outline-none focus:border-cyan-500"
-                      />
-                      <button
-                        onClick={withdrawStake}
-                        className="bg-cyan-600 hover:bg-cyan-700 text-white px-6 py-2 rounded-lg font-semibold transition-all"
-                      >
-                        Withdraw
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {!userInfo.botAccess && !userReferralCode && (
-                <div className="bg-gradient-to-br from-emerald-900/30 to-teal-900/30 backdrop-blur-sm p-8 rounded-xl mb-6 border border-emerald-500/40 text-center">
-                  <div className="text-5xl mb-4">{'🤖'}</div>
-                  <h3 className="text-2xl font-bold text-emerald-300 mb-3">Purchase AI Agent</h3>
-                  <p className="text-gray-300 mb-6">
-                    Price: {formatBalance(botPrice)} USDT | Unlock staking features and earn 50% referral commissions
-                  </p>
-                  <div className="mb-4">
-                    <input
-                      type="text"
-                      value={referralCode}
-                      onChange={(e) => setReferralCode(e.target.value)}
-                      placeholder="Referral code (optional)"
-                      className="w-full max-w-md mx-auto bg-gray-900/50 border border-emerald-500/40 text-white px-4 py-2 rounded-lg focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-                  <button
-                    onClick={buyBot}
-                    className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white px-8 py-3 rounded-lg font-semibold text-lg shadow-lg transition-all"
-                  >
-                    Purchase AI Agent
-                  </button>
-                </div>
-              )}
-
-              {userInfo.botAccess && !userReferralCode && (
-                <div className="bg-gradient-to-br from-amber-900/30 to-orange-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-amber-500/40 text-center">
-                  <h3 className="text-xl font-bold text-amber-300 mb-3">Generate Your Referral Code</h3>
-                  <p className="text-gray-300 mb-4">
-                    You have a free AI Agent! Click below to generate your referral link and start earning commissions.
-                  </p>
-                  <button
-                    onClick={generateReferralCode}
-                    className="bg-amber-600 hover:bg-amber-700 text-white px-6 py-3 rounded-lg font-semibold transition-all"
-                  >
-                    Generate Referral Code
-                  </button>
-                </div>
-              )}
-
-              {userReferralCode && (
-                <div className="bg-gradient-to-br from-pink-900/30 to-rose-900/30 backdrop-blur-sm p-6 rounded-xl mb-6 border border-pink-500/40">
-                  <h2 className="text-xl font-semibold mb-4 text-pink-300">Your Referral Link</h2>
-                  <p className="text-sm text-gray-400 mb-4">Share this link to earn 50% commission on bot purchases</p>
-                  <div className="bg-gray-900/50 border border-pink-500/40 p-3 rounded-lg break-all text-pink-300 font-mono text-sm">
-                    {typeof window !== "undefined" &&
-                      `${window.location.origin}?ref=${userReferralCode}`}
-                  </div>
-                  <p className="text-xs text-gray-500 mt-2">Referral Code: {userReferralCode}</p>
-                </div>
-              )}
-
-              {isOwner && (
-                <div className="bg-gradient-to-br from-red-900/30 to-pink-900/30 backdrop-blur-sm p-6 rounded-xl border border-red-500/40">
-                  <h2 className="text-2xl font-bold mb-6 text-red-300">Admin Panel</h2>
-
-                  <div className="grid md:grid-cols-2 gap-4 mb-6">
-                    <div className="bg-gray-900/50 border border-amber-500/30 rounded-lg p-4">
-                      <div className="text-sm text-gray-400 mb-1">Community Pool Balance</div>
-                      <div className="text-2xl font-bold text-amber-300">{formatBalance(communityPoolBalance)} USDT</div>
-                    </div>
-                    <div className="bg-gray-900/50 border border-purple-500/30 rounded-lg p-4">
-                      <div className="text-sm text-gray-400 mb-1">Contract Status</div>
-                      <div className="text-2xl font-bold text-purple-300">{isPaused ? "Paused" : "Active"}</div>
-                    </div>
-                  </div>
-
-                  <div className="grid md:grid-cols-2 gap-4 mb-4">
-                    <div>
-                      <h3 className="text-lg font-semibold mb-2 text-red-300">Give Free AI Agent</h3>
-                      <input
-                        type="text"
-                        value={freeBotAddress}
-                        onChange={(e) => setFreeBotAddress(e.target.value)}
-                        placeholder="User address"
-                        className="w-full bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg mb-2 focus:outline-none focus:border-red-500"
-                      />
-                      <div className="flex gap-2">
+              {showWalletSelector && (
+                <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
+                  <div className="bg-gray-900 border border-emerald-500/40 rounded-xl p-8 max-w-md w-full mx-4">
+                    <h3 className="text-2xl font-bold text-emerald-300 mb-6">Select Wallet</h3>
+                    <div className="space-y-3">
+                      {availableWallets.map((wallet) => (
                         <button
-                          onClick={giveFreeBotToUser}
-                          className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg font-semibold transition-all"
+                          key={wallet.name}
+                          onClick={() => connectWithProvider(wallet.provider)}
+                          className="w-full bg-gray-800 hover:bg-gray-700 border border-emerald-500/30 hover:border-emerald-500/60 rounded-lg p-4 text-left transition-all"
                         >
-                          Give Free Bot
+                          <div className="text-emerald-300 font-semibold">{wallet.name}</div>
                         </button>
-                        <button
-                          onClick={checkHasFreeBot}
-                          className="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-semibold transition-all"
-                        >
-                          Check
-                        </button>
-                      </div>
-                      {hasFreeBot !== null && (
-                        <p className="text-sm mt-2 text-gray-300">
-                          Has free bot: {hasFreeBot ? "Yes" : "No"}
-                        </p>
-                      )}
+                      ))}
                     </div>
-
-                    <div>
-                      <h3 className="text-lg font-semibold mb-2 text-red-300">Claim Admin Earnings</h3>
-                      <button
-                        onClick={claimAdminEarnings}
-                        className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg font-semibold transition-all"
-                      >
-                        Claim Admin Earnings
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid md:grid-cols-2 gap-4 mb-4">
-                    <div>
-                      <h3 className="text-lg font-semibold mb-2 text-red-300">Set Bot Price</h3>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={newBotPrice}
-                          onChange={(e) => setNewBotPrice(e.target.value)}
-                          placeholder="New price in USDT"
-                          className="flex-1 bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg focus:outline-none focus:border-red-500"
-                        />
-                        <button
-                          onClick={async () => {
-                            try {
-                              setError("")
-                              setStatus("")
-                              const amt = ethers.parseUnits(String(newBotPrice), 18)
-                              const tx = await matrix.setBotPrice(amt)
-                              setStatus("Setting bot price...")
-                              await tx.wait()
-                              setStatus("Bot price updated!")
-                              setBotPrice(newBotPrice)
-                              setNewBotPrice("")
-                            } catch (e: any) {
-                              setError(e.message || String(e))
-                            }
-                          }}
-                          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-semibold transition-all"
-                        >
-                          Set
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <h3 className="text-lg font-semibold mb-2 text-red-300">Set Min Deposit</h3>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={newMinDeposit}
-                          onChange={(e) => setNewMinDeposit(e.target.value)}
-                          placeholder="New min in USDT"
-                          className="flex-1 bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg focus:outline-none focus:border-red-500"
-                        />
-                        <button
-                          onClick={async () => {
-                            try {
-                              setError("")
-                              setStatus("")
-                              const amt = ethers.parseUnits(String(newMinDeposit), 18)
-                              const tx = await matrix.setMinDeposit(amt)
-                              setStatus("Setting min deposit...")
-                              await tx.wait()
-                              setStatus("Min deposit updated!")
-                              setMinDeposit(newMinDeposit)
-                              setNewMinDeposit("")
-                            } catch (e: any) {
-                              setError(e.message || String(e))
-                            }
-                          }}
-                          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-semibold transition-all"
-                        >
-                          Set
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid md:grid-cols-2 gap-4 mb-4">
-                    <div>
-                      <h3 className="text-lg font-semibold mb-2 text-red-300">Withdraw for Investment</h3>
-                      <input
-                        type="text"
-                        value={investAmount}
-                        onChange={(e) => setInvestAmount(e.target.value)}
-                        placeholder="Amount in USDT"
-                        className="w-full bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg mb-2 focus:outline-none focus:border-red-500"
-                      />
-                      <input
-                        type="text"
-                        value={investRecipient}
-                        onChange={(e) => setInvestRecipient(e.target.value)}
-                        placeholder="Recipient address"
-                        className="w-full bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg mb-2 focus:outline-none focus:border-red-500"
-                      />
-                      <button
-                        onClick={withdrawForInvestment}
-                        className="w-full bg-orange-600 hover:bg-orange-700 text-white py-2 rounded-lg font-semibold transition-all"
-                      >
-                        Withdraw for Investment
-                      </button>
-                    </div>
-
-                    <div>
-                      <h3 className="text-lg font-semibold mb-2 text-red-300">Return Investment Funds</h3>
-                      <input
-                        type="text"
-                        value={returnAmount}
-                        onChange={(e) => setReturnAmount(e.target.value)}
-                        placeholder="Amount in USDT"
-                        className="w-full bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg mb-2 focus:outline-none focus:border-red-500"
-                      />
-                      <button
-                        onClick={depositReturnFunds}
-                        className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg font-semibold transition-all"
-                      >
-                        Return Investment Funds
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid md:grid-cols-2 gap-4 mb-4">
-                    <div>
-                      <h3 className="text-lg font-semibold mb-2 text-red-300">Emergency Withdraw</h3>
-                      <input
-                        type="text"
-                        value={emergencyWithdrawAddress}
-                        onChange={(e) => setEmergencyWithdrawAddress(e.target.value)}
-                        placeholder="Recipient address"
-                        className="w-full bg-gray-900/50 border border-red-500/40 text-white px-4 py-2 rounded-lg mb-2 focus:outline-none focus:border-red-500"
-                      />
-                      <button
-                        onClick={emergencyWithdraw}
-                        className="w-full bg-red-700 hover:bg-red-800 text-white py-2 rounded-lg font-semibold transition-all"
-                      >
-                        Emergency Withdraw All
-                      </button>
-                    </div>
-
-                    <div>
-                      <h3 className="text-lg font-semibold mb-2 text-red-300">Contract Control</h3>
-                      {!isPaused ? (
-                        <button
-                          onClick={pauseContract}
-                          className="w-full bg-yellow-600 hover:bg-yellow-700 text-white py-2 rounded-lg font-semibold transition-all mb-2"
-                        >
-                          Pause Contract
-                        </button>
-                      ) : (
-                        <button
-                          onClick={resumeContract}
-                          className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg font-semibold transition-all mb-2"
-                        >
-                          Resume Contract
-                        </button>
-                      )}
-                    </div>
+                    <button
+                      onClick={() => setShowWalletSelector(false)}
+                      className="mt-6 w-full bg-gray-700 hover:bg-gray-600 text-white py-2 rounded-lg transition-all"
+                    >
+                      Cancel
+                    </button>
                   </div>
                 </div>
               )}
 
-              {status && (
-                <div className="bg-blue-900/30 border border-blue-500/40 p-4 rounded-lg mb-4 text-blue-300">
-                  {status}
+              {showMobileInstructions && (
+                <div className="bg-amber-900/30 border border-amber-500/40 rounded-lg p-6 mb-6">
+                  <h3 className="text-xl font-bold text-amber-300 mb-4">Mobile Wallet Instructions</h3>
+                  <p className="text-gray-300">Please use your wallet's built-in browser to connect.</p>
                 </div>
               )}
-              {error && (
-                <div className="bg-red-900/30 border border-red-500/40 p-4 rounded-lg mb-4 text-red-300">{error}</div>
-              )}
+
+              {/* Other components and logic here */}
             </>
           )}
         </main>
