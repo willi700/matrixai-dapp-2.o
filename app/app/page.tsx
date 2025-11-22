@@ -426,6 +426,9 @@ export default function AppPage() {
       console.log("  - Referral count:", Number(refCount))
       console.log("  - User referral code:", userRefCode)
       console.log("  - Has free bot:", hasBot)
+      console.log("  - Bot access (raw value):", hasBot)
+      console.log("  - Bot access (type):", typeof hasBot)
+      console.log("  - Bot access (boolean check):", Boolean(hasBot))
 
       setWalletBalance(fromUnits(usdtBalance))
       setReferralCount(Number(refCount))
@@ -453,18 +456,21 @@ export default function AppPage() {
         withdrawableStakeProfit: accruedProfit,
         pendingReferral: fromUnits(refPending),
         lockEnd: lockEnd,
-        botAccess: hasBot,
+        botAccess: Boolean(hasBot),
       }
 
       console.log("[v0] === Final User Info ===")
       console.log("  - Stake amount:", newUserInfo.stakeAmount, "USDT")
       console.log("  - Withdrawable profit:", newUserInfo.withdrawableStakeProfit, "USDT")
       console.log("  - Bot access:", newUserInfo.botAccess)
+      console.log("  - Complete userInfo object:", JSON.stringify(newUserInfo, null, 2))
       setUserInfo(newUserInfo)
 
       console.log("[v0] refreshUser complete!")
     } catch (e) {
       console.error("[v0] refreshUser error:", e)
+      console.error("[v0] Error details:", e instanceof Error ? e.message : String(e))
+      console.error("[v0] Error stack:", e instanceof Error ? e.stack : "No stack trace")
     }
   }
 
