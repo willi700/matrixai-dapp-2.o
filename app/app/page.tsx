@@ -11,6 +11,7 @@ interface UserInfo {
   pendingReferral: string
   lockEnd: number
   botAccess: boolean
+  claimedReferral: string // Added this for clarity based on usage in referral section
 }
 
 export default function AppPage() {
@@ -29,6 +30,7 @@ export default function AppPage() {
     pendingReferral: "0",
     lockEnd: 0,
     botAccess: false,
+    claimedReferral: "0", // Initialize claimedReferral
   })
   const [botPrice, setBotPrice] = useState("0")
   const [minDeposit, setMinDeposit] = useState("0")
@@ -71,6 +73,9 @@ export default function AppPage() {
   const [isMobile, setIsMobile] = useState(false)
   const [showMobileInstructions, setShowMobileInstructions] = useState(false)
   const [contractValidationError, setContractValidationError] = useState<string | null>(null)
+
+  // Admin check is now determined by isOwner state, assuming isOwner is set correctly
+  const isAdmin = isOwner
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -409,7 +414,7 @@ export default function AppPage() {
         mat.lastProfitClaim(addr),
         mat.depositTimestamp(addr),
         mat.dailyRateBp(),
-        usdtContract.balanceOf(addr), // Using parameter instead of state variable
+        usdtContract.balanceOf(addr),
         mat.referralCount(addr),
         mat.referralCodeOf(addr),
         mat.hasFreeBot(addr),
@@ -456,18 +461,21 @@ export default function AppPage() {
       const depositTimeNum = Number(depositTime)
       const lockEnd = depositTimeNum > 0 ? depositTimeNum + 180 * 24 * 60 * 60 : 0
 
+      const hasBotAccess = isOwner ? true : Boolean(hasBot)
+
       const newUserInfo = {
         stakeAmount: fromUnits(balance),
         withdrawableStakeProfit: accruedProfit,
         pendingReferral: fromUnits(refPending),
         lockEnd: lockEnd,
-        botAccess: Boolean(hasBot),
+        botAccess: hasBotAccess,
       }
 
       console.log("[v0] === Final User Info ===")
       console.log("  - Stake amount:", newUserInfo.stakeAmount, "USDT")
       console.log("  - Withdrawable profit:", newUserInfo.withdrawableStakeProfit, "USDT")
       console.log("  - Bot access:", newUserInfo.botAccess)
+      console.log("  - Is Admin:", isOwner)
       console.log("  - Complete userInfo object:", JSON.stringify(newUserInfo, null, 2))
       setUserInfo(newUserInfo)
 
@@ -797,53 +805,55 @@ export default function AppPage() {
         <Header account={account} connect={connect} disconnect={() => setAccount(null)} />
 
         <div className="max-w-5xl mx-auto px-6 pt-4">
-          <div className="bg-blue-900/30 backdrop-blur-sm p-4 rounded-lg border border-blue-500/40 mb-4">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-blue-300 font-semibold text-sm">{"🔍 Contract Configuration:"}</span>
+          {isAdmin && (
+            <div className="bg-blue-900/30 backdrop-blur-sm p-4 rounded-lg border border-blue-500/40 mb-4">
+              <div className="flex items-center gap-2 mb-2">
+                <span className="text-blue-300 font-semibold text-sm">{"🔍 Contract Configuration:"}</span>
+              </div>
+              <div className="grid md:grid-cols-3 gap-3 text-xs font-mono">
+                <div>
+                  <span className="text-gray-400">MatrixAI:</span>
+                  <div className="text-blue-300 break-all">{matrixAddress || MAINNET_MATRIXAI_ADDRESS}</div>
+                </div>
+                <div>
+                  <span className="text-gray-400">USDT:</span>
+                  <div className="text-blue-300 break-all">{usdtAddress || MAINNET_USDT_ADDRESS}</div>
+                </div>
+                <div>
+                  <span className="text-gray-400">Chain ID:</span>
+                  <div className="text-blue-300">{currentChainId || MAINNET_CHAIN_ID} (BSC Mainnet)</div>
+                </div>
+              </div>
             </div>
-            <div className="grid md:grid-cols-3 gap-3 text-xs font-mono">
-              <div>
-                <span className="text-gray-400">MatrixAI:</span>
-                <div className="text-blue-300 break-all">{matrixAddress || MAINNET_MATRIXAI_ADDRESS}</div>
-              </div>
-              <div>
-                <span className="text-gray-400">USDT:</span>
-                <div className="text-blue-300 break-all">{usdtAddress || MAINNET_USDT_ADDRESS}</div>
-              </div>
-              <div>
-                <span className="text-gray-400">Chain ID:</span>
-                <div className="text-blue-300">{currentChainId || MAINNET_CHAIN_ID} (BSC Mainnet)</div>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
 
         <div className="max-w-5xl mx-auto px-6 pb-4">
-          <div className="bg-gradient-to-br from-emerald-900/30 via-teal-900/30 to-blue-900/30 backdrop-blur-sm p-8 rounded-xl border border-emerald-500/40 shadow-lg">
+          <div className="bg-gradient-to-br from-emerald-900/30 via-teal-900/30 to-blue-900/30 backdrop-blur-sm p-6 rounded-xl border border-emerald-500/40 shadow-lg">
             <div className="text-center">
-              <h1 className="text-4xl md:text-5xl font-bold text-emerald-300 mb-4">
+              <h1 className="text-2xl md:text-3xl font-bold text-emerald-300 mb-2">
                 Autonomous Staking and Money Market
               </h1>
-              <p className="text-lg text-gray-300 max-w-3xl mx-auto leading-relaxed">
+              <p className="text-sm text-gray-300 max-w-3xl mx-auto leading-relaxed">
                 {
                   "Stake BEP20 USDT, let AI backed strategies and real world money market allocations work for you. Earn daily yields, enjoy transparent on chain accounting, and participate in community rewards."
                 }
               </p>
-              <div className="grid md:grid-cols-3 gap-4 mt-6">
-                <div className="bg-gray-900/40 border border-emerald-500/30 rounded-lg p-4">
-                  <div className="text-2xl mb-2">{"🤖"}</div>
-                  <div className="text-sm font-semibold text-emerald-300">AI-Powered Returns</div>
-                  <div className="text-xs text-gray-400 mt-1">{"0.55% daily yields"}</div>
+              <div className="grid md:grid-cols-3 gap-3 mt-4">
+                <div className="bg-gray-900/40 border border-emerald-500/30 rounded-lg p-3">
+                  <div className="text-xl mb-1">{"🤖"}</div>
+                  <div className="text-xs font-semibold text-emerald-300">AI-Powered Returns</div>
+                  <div className="text-xs text-gray-400 mt-0.5">{"0.55% daily yields"}</div>
                 </div>
-                <div className="bg-gray-900/40 border border-blue-500/30 rounded-lg p-4">
-                  <div className="text-2xl mb-2">{"🔗"}</div>
-                  <div className="text-sm font-semibold text-blue-300">Transparent On-Chain</div>
-                  <div className="text-xs text-gray-400 mt-1">Verifiable accounting</div>
+                <div className="bg-gray-900/40 border border-blue-500/30 rounded-lg p-3">
+                  <div className="text-xl mb-1">{"🔗"}</div>
+                  <div className="text-xs font-semibold text-blue-300">Transparent On-Chain</div>
+                  <div className="text-xs text-gray-400 mt-0.5">Verifiable accounting</div>
                 </div>
-                <div className="bg-gray-900/40 border border-amber-500/30 rounded-lg p-4">
-                  <div className="text-2xl mb-2">{"💰"}</div>
-                  <div className="text-sm font-semibold text-amber-300">Community Rewards</div>
-                  <div className="text-xs text-gray-400 mt-1">{"50% referral earnings"}</div>
+                <div className="bg-gray-900/40 border border-amber-500/30 rounded-lg p-3">
+                  <div className="text-xl mb-1">{"💰"}</div>
+                  <div className="text-xs font-semibold text-amber-300">Community Rewards</div>
+                  <div className="text-xs text-gray-400 mt-0.5">{"50% referral earnings"}</div>
                 </div>
               </div>
             </div>
@@ -851,20 +861,20 @@ export default function AppPage() {
         </div>
 
         <div className="max-w-5xl mx-auto px-6 pb-4">
-          <div className="bg-gradient-to-r from-purple-900/40 to-pink-900/40 backdrop-blur-sm p-6 rounded-xl border border-purple-500/40">
-            <h2 className="text-2xl font-bold text-purple-300 mb-4 text-center">{"📊 Platform Statistics"}</h2>
-            <div className="grid md:grid-cols-3 gap-4">
+          <div className="bg-gradient-to-r from-purple-900/40 to-pink-900/40 backdrop-blur-sm p-4 rounded-xl border border-purple-500/40">
+            <h2 className="text-lg font-bold text-purple-300 mb-3 text-center">{"📊 Platform Statistics"}</h2>
+            <div className="grid md:grid-cols-3 gap-3">
               <div className="text-center">
-                <div className="text-3xl font-bold text-purple-200">{formatBalance(totalStaked)} USDT</div>
-                <div className="text-sm text-gray-400 mt-1">Total Value Locked</div>
+                <div className="text-xl font-bold text-purple-200">{formatBalance(totalStaked)} USDT</div>
+                <div className="text-xs text-gray-400 mt-0.5">Total Value Locked</div>
               </div>
               <div className="text-center">
-                <div className="text-3xl font-bold text-pink-200">{account ? referralCount : "-"}</div>
-                <div className="text-sm text-gray-400 mt-1">Your Referrals</div>
+                <div className="text-xl font-bold text-pink-200">{account ? referralCount : "-"}</div>
+                <div className="text-xs text-gray-400 mt-0.5">Your Referrals</div>
               </div>
               <div className="text-center">
-                <div className="text-3xl font-bold text-purple-200">{"0.55%"}</div>
-                <div className="text-sm text-gray-400 mt-1">Daily Returns</div>
+                <div className="text-xl font-bold text-purple-200">{"0.55%"}</div>
+                <div className="text-xs text-gray-400 mt-0.5">Daily Returns</div>
               </div>
             </div>
           </div>
@@ -911,137 +921,187 @@ export default function AppPage() {
 
               {/* Main Dashboard - Show to all connected users on mainnet */}
               {account && isCorrectNetwork && !contractValidationError ? (
-                <div className="space-y-6">
-                  {/* Dashboard content */}
-                  <div className="grid md:grid-cols-3 gap-4">
-                    <div className="bg-gray-900/50 border border-emerald-500/30 rounded-lg p-4">
-                      <div className="text-sm text-gray-400 mb-1">Wallet Balance</div>
-                      <div className="text-2xl font-bold text-emerald-300">{formatBalance(walletBalance)} USDT</div>
+                <div className="space-y-4">
+                  <div className="grid md:grid-cols-3 gap-3">
+                    <div className="bg-gray-900/50 border border-emerald-500/30 rounded-lg p-3">
+                      <div className="text-xs text-gray-400 mb-1">Wallet Balance</div>
+                      <div className="text-xl font-bold text-emerald-300">{formatBalance(walletBalance)} USDT</div>
                     </div>
-                    <div className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-4">
-                      <div className="text-sm text-gray-400 mb-1">Staked Balance</div>
-                      <div className="text-2xl font-bold text-blue-300 flex items-center gap-2">
+                    <div className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-3">
+                      <div className="text-xs text-gray-400 mb-1">Staked Balance</div>
+                      <div className="text-xl font-bold text-blue-300 flex items-center gap-2">
                         {formatBalance(userInfo.stakeAmount)} USDT
                         {userInfo.botAccess && (
-                          <span className="text-xs bg-green-500/20 text-green-300 px-2 py-1 rounded">
-                            {"✓ AI Agent Active"}
+                          <span className="text-xs bg-green-500/20 text-green-300 px-2 py-0.5 rounded">
+                            {"✓ AI Agent"}
                           </span>
                         )}
                       </div>
                     </div>
-                    <div className="bg-gray-900/50 border border-amber-500/30 rounded-lg p-4">
-                      <div className="text-sm text-gray-400 mb-1">Profit Earned</div>
-                      <div className="text-2xl font-bold text-amber-300">
+                    <div className="bg-gray-900/50 border border-amber-500/30 rounded-lg p-3">
+                      <div className="text-xs text-gray-400 mb-1">Profit Earned</div>
+                      <div className="text-xl font-bold text-amber-300">
                         {formatBalance(userInfo.withdrawableStakeProfit)} USDT
                       </div>
                     </div>
                   </div>
 
-                  {/* Rest of the dashboard sections */}
-                  <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-6">
-                    <h3 className="text-xl font-bold text-purple-300 mb-4">
+                  <div className="grid md:grid-cols-2 gap-4">
+                    {/* Buy AI Agent Section */}
+                    <div className="bg-gray-900/50 border border-purple-500/30 rounded-lg p-4">
+                      <h3 className="text-lg font-bold text-purple-300 mb-3">{"🤖 AI Agent"}</h3>
+                      <div className="space-y-3">
+                        <div className="bg-purple-900/20 border border-purple-500/20 rounded p-3">
+                          <div className="text-sm text-gray-400">Agent Price</div>
+                          <div className="text-lg font-bold text-purple-200">{formatBalance(botPrice)} USDT</div>
+                        </div>
+                        {referralCode && (
+                          <div className="text-xs text-amber-300 bg-amber-900/20 p-2 rounded">
+                            Using referral code: {referralCode}
+                          </div>
+                        )}
+                        <button
+                          onClick={buyBot}
+                          disabled={userInfo.botAccess}
+                          className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2.5 rounded-lg font-semibold transition-all text-sm"
+                        >
+                          {userInfo.botAccess ? "✓ Agent Active" : "Purchase AI Agent"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Stake USDT Section */}
+                    <div className="bg-gray-900/50 border border-emerald-500/30 rounded-lg p-4">
+                      <h3 className="text-lg font-bold text-emerald-300 mb-3">{"💰 Stake USDT"}</h3>
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs text-gray-400 mb-1.5">
+                            Amount (Min: {formatBalance(minDeposit)} USDT)
+                          </label>
+                          <input
+                            type="number"
+                            value={depositAmount}
+                            onChange={(e) => setDepositAmount(e.target.value)}
+                            disabled={!userInfo.botAccess}
+                            className="w-full bg-gray-800 border border-emerald-500/30 rounded-lg px-3 py-2 text-white text-sm disabled:bg-gray-700 disabled:cursor-not-allowed"
+                            placeholder="Enter amount"
+                          />
+                        </div>
+                        <button
+                          onClick={deposit}
+                          disabled={!userInfo.botAccess}
+                          className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2.5 rounded-lg font-semibold transition-all text-sm"
+                        >
+                          {userInfo.botAccess ? "Stake USDT" : "AI Agent Required"}
+                        </button>
+                        {!userInfo.botAccess && (
+                          <p className="text-xs text-amber-400 text-center">Purchase an AI Agent to start staking</p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Claim Profit Section */}
+                    <div className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-4">
+                      <h3 className="text-lg font-bold text-blue-300 mb-3">{"💎 Claim Profit"}</h3>
+                      <div className="space-y-3">
+                        <div className="bg-blue-900/20 border border-blue-500/20 rounded p-3">
+                          <div className="text-xs text-gray-400">Available Profit</div>
+                          <div className="text-lg font-bold text-blue-200">
+                            {formatBalance(userInfo.withdrawableStakeProfit)} USDT
+                          </div>
+                        </div>
+                        <button
+                          onClick={claimProfit}
+                          disabled={Number(userInfo.withdrawableStakeProfit) <= 0}
+                          className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2.5 rounded-lg font-semibold transition-all text-sm"
+                        >
+                          {Number(userInfo.withdrawableStakeProfit) > 0 ? "Claim Profit" : "No Profit to Claim"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Withdraw Stake Section */}
+                    <div className="bg-gray-900/50 border border-orange-500/30 rounded-lg p-4">
+                      <h3 className="text-lg font-bold text-orange-300 mb-3">{"🔓 Withdraw Stake"}</h3>
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs text-gray-400 mb-1.5">Withdraw Amount</label>
+                          <input
+                            type="number"
+                            value={withdrawAmount}
+                            onChange={(e) => setWithdrawAmount(e.target.value)}
+                            className="w-full bg-gray-800 border border-orange-500/30 rounded-lg px-3 py-2 text-white text-sm"
+                            placeholder="Enter amount"
+                          />
+                        </div>
+                        <button
+                          onClick={withdrawStake}
+                          className="w-full bg-orange-600 hover:bg-orange-700 text-white py-2.5 rounded-lg font-semibold transition-all text-sm"
+                        >
+                          Withdraw
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Referral Section - Full width */}
+                  <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-4">
+                    <h3 className="text-lg font-bold text-purple-300 mb-3">
                       {userReferralCode ? "🔗 Your Referral Link" : "⚠️ Generate Referral Code"}
                     </h3>
 
                     {userReferralCode ? (
-                      <>
-                        <div className="bg-gray-900/50 p-3 rounded border border-purple-500/20 mb-3">
+                      <div className="space-y-3">
+                        <div className="bg-gray-900/50 p-2.5 rounded border border-purple-500/20">
                           <input
                             type="text"
                             value={`${typeof window !== "undefined" ? window.location.origin : ""}/app?ref=${userReferralCode}`}
                             readOnly
-                            className="w-full bg-transparent text-purple-200 text-sm font-mono outline-none"
+                            className="w-full bg-transparent text-purple-200 text-xs font-mono outline-none"
                           />
                         </div>
-                        <p className="text-sm text-gray-400">
+                        <p className="text-xs text-gray-400">
                           Earn 50% commission ({formatBalance(String(Number(botPrice) / 2))} USDT) for each AI Agent
                           purchased using your code!
                         </p>
-                        <div className="mt-4 grid md:grid-cols-2 gap-4">
-                          <div className="bg-gray-900/30 p-3 rounded">
-                            <div className="text-sm text-gray-400">Total Referrals</div>
-                            <div className="text-2xl font-bold text-purple-300">{referralCount}</div>
-                          </div>
-                          <div className="bg-gray-900/30 p-3 rounded">
-                            <div className="text-sm text-gray-400">Pending Rewards</div>
-                            <div className="text-2xl font-bold text-amber-300">
+                        <div className="grid md:grid-cols-2 gap-3">
+                          <div className="bg-purple-900/20 border border-purple-500/20 rounded p-3">
+                            <div className="text-xs text-gray-400">Pending Rewards</div>
+                            <div className="text-lg font-bold text-purple-200">
                               {formatBalance(userInfo.pendingReferral)} USDT
+                            </div>
+                          </div>
+                          <div className="bg-purple-900/20 border border-purple-500/20 rounded p-3">
+                            <div className="text-xs text-gray-400">Total Earned</div>
+                            <div className="text-lg font-bold text-purple-200">
+                              {formatBalance(userInfo.claimedReferral)} USDT
                             </div>
                           </div>
                         </div>
                         <button
                           onClick={claimReferral}
                           disabled={Number(userInfo.pendingReferral) <= 0}
-                          className="mt-4 w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2 rounded-lg transition-all"
+                          className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2.5 rounded-lg font-semibold transition-all text-sm"
                         >
                           {Number(userInfo.pendingReferral) > 0 ? "Claim Referral Rewards" : "No Rewards to Claim"}
                         </button>
-                      </>
+                      </div>
                     ) : (
-                      <>
-                        <p className="text-gray-300 mb-4">
-                          {userInfo.botAccess
-                            ? "You have an AI Agent but no referral code yet. Generate your code to start earning referral rewards!"
-                            : "Purchase an AI Agent first to generate your referral code and start earning commissions!"}
+                      <div className="space-y-3">
+                        <p className="text-sm text-gray-400">
+                          Generate your unique referral code to start earning commissions. You need an AI Agent to
+                          create a referral link.
                         </p>
                         <button
                           onClick={generateReferralCode}
                           disabled={!userInfo.botAccess}
-                          className="bg-amber-600 hover:bg-amber-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white px-6 py-2 rounded-lg transition-all"
+                          className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2.5 rounded-lg font-semibold transition-all text-sm"
                         >
                           {userInfo.botAccess ? "Generate My Referral Code" : "AI Agent Required"}
                         </button>
-                      </>
+                      </div>
                     )}
                   </div>
-
-                  {/* Staking section */}
-                  <div className="bg-gray-900/50 border border-emerald-500/30 rounded-lg p-6">
-                    <h3 className="text-xl font-bold text-emerald-300 mb-4">{"💰 Stake USDT"}</h3>
-                    <div className="space-y-4">
-                      <div>
-                        <label className="block text-sm text-gray-400 mb-2">
-                          Amount (Min: {formatBalance(minDeposit)} USDT)
-                        </label>
-                        <input
-                          type="number"
-                          value={depositAmount}
-                          onChange={(e) => setDepositAmount(e.target.value)}
-                          disabled={!userInfo.botAccess}
-                          className="w-full bg-gray-800 border border-emerald-500/30 rounded-lg px-4 py-2 text-white disabled:bg-gray-700 disabled:cursor-not-allowed"
-                          placeholder="Enter amount"
-                        />
-                      </div>
-                      <button
-                        onClick={deposit}
-                        disabled={!userInfo.botAccess}
-                        className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-3 rounded-lg font-semibold transition-all"
-                      >
-                        {userInfo.botAccess ? "Stake USDT" : "AI Agent Required to Stake"}
-                      </button>
-                      {!userInfo.botAccess && (
-                        <p className="text-sm text-amber-400 text-center">
-                          Purchase an AI Agent or receive a free bot from admin to start staking
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Claim profit section */}
-                  {Number(userInfo.withdrawableStakeProfit) > 0 && (
-                    <div className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-6">
-                      <h3 className="text-xl font-bold text-blue-300 mb-4">{"💎 Claim Profit"}</h3>
-                      <p className="text-gray-300 mb-4">
-                        Available profit: {formatBalance(userInfo.withdrawableStakeProfit)} USDT
-                      </p>
-                      <button
-                        onClick={claimProfit}
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-semibold transition-all"
-                      >
-                        Claim Profit
-                      </button>
-                    </div>
-                  )}
                 </div>
               ) : (
                 <div className="bg-gray-900/50 border border-gray-500/30 rounded-lg p-8 text-center">
