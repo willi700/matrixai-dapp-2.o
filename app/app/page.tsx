@@ -168,8 +168,6 @@ export default function AppPage() {
       }
 
       // Load user data
-      await refreshUser(matrixContract, addr)
-
       await validateContract(matrixContract, matAddr)
 
       setShowWalletSelector(false)
@@ -635,6 +633,12 @@ export default function AppPage() {
       const tx = await matrix.giveFreeBot(freeBotAddress)
       await tx.wait()
       setStatus("✅ Free bot given successfully!")
+
+      if (account && freeBotAddress.toLowerCase() === account.toLowerCase()) {
+        console.log("[v0] Refreshing current user data after receiving free bot")
+        await refreshUser(matrix, account)
+      }
+
       setHasFreeBot(true)
       setFreeBotAddress("")
     } catch (e: any) {
