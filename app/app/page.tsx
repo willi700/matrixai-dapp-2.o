@@ -132,6 +132,8 @@ export default function AppPage() {
         usdtAddress: usdAddr,
       } = getContracts(signer, MAINNET_MATRIXAI_ADDRESS, MAINNET_USDT_ADDRESS)
 
+      console.log("[v0] Using contract addresses:", { matrixAddr: matAddr, usdtAddr: usdAddr })
+
       setMatrixAddress(matAddr)
       setUsdtAddress(usdAddr)
       setMatrix(matrixContract)
@@ -168,7 +170,7 @@ export default function AppPage() {
       }
 
       // Load user data
-      await validateContract(matrixContract, matAddr)
+      const validationSuccess = await validateContract(matrixContract, usdtContract, matAddr, addr)
 
       setShowWalletSelector(false)
       setIsConnecting(false)
@@ -244,7 +246,7 @@ export default function AppPage() {
   // }, [])
 
   useEffect(() => {
-    if (typeof window === "undefined" || !window.ethereum || !account) {
+    if (typeof window !== "undefined" || !window.ethereum || !account) {
       return
     }
 
@@ -351,7 +353,7 @@ export default function AppPage() {
     }
   }
 
-  async function validateContract(matrixContract: any, contractAddr: string) {
+  async function validateContract(matrixContract: any, usdtContract: any, contractAddr: string, userAddr: string) {
     try {
       console.log("[v0] === Validating Contract Deployment ===")
       console.log("[v0] Contract address:", contractAddr)
@@ -373,6 +375,9 @@ export default function AppPage() {
       console.log("  - Paused:", paused)
 
       setContractValidationError(null)
+
+      await refreshUser(matrixContract, usdtContract, userAddr)
+
       return true
     } catch (e: any) {
       console.error("[v0] Contract validation failed:", e)
@@ -383,7 +388,7 @@ export default function AppPage() {
     }
   }
 
-  async function refreshUser(mat: any, addr: string) {
+  async function refreshUser(mat: any, usdtContract: any, addr: string) {
     try {
       console.log("[v0] refreshUser called for address:", addr)
 
@@ -404,7 +409,7 @@ export default function AppPage() {
         mat.lastProfitClaim(addr),
         mat.depositTimestamp(addr),
         mat.dailyRateBp(),
-        usdt.balanceOf(addr),
+        usdtContract.balanceOf(addr), // Using parameter instead of state variable
         mat.referralCount(addr),
         mat.referralCodeOf(addr),
         mat.hasFreeBot(addr),
@@ -524,7 +529,7 @@ export default function AppPage() {
       setStatus("Depositing...")
       await tx.wait()
       setStatus("Deposit successful")
-      await refreshUser(matrix, account!)
+      await refreshUser(matrix, usdt, account!) // Pass usdt contract
     } catch (e: any) {
       console.error("[v0] Deposit error:", e)
       setError(e.message || String(e))
@@ -561,7 +566,7 @@ export default function AppPage() {
       setStatus("Step 2/2: Waiting for transaction confirmation...")
       await tx.wait()
       setStatus("✓ AI Agent purchased successfully!")
-      await refreshUser(matrix, account!)
+      await refreshUser(matrix, usdt, account!) // Pass usdt contract
     } catch (e: any) {
       console.error("[v0] Buy AI Agent error:", e)
       setError(e.message || String(e))
@@ -577,7 +582,7 @@ export default function AppPage() {
       setStatus("Claiming...")
       await tx.wait()
       setStatus("Claimed")
-      await refreshUser(matrix, account!)
+      await refreshUser(matrix, usdt, account!) // Pass usdt contract
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -591,7 +596,7 @@ export default function AppPage() {
       setStatus("Claiming referral...")
       await tx.wait()
       setStatus("Referral claimed")
-      await refreshUser(matrix, account!)
+      await refreshUser(matrix, usdt, account!) // Pass usdt contract
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -642,7 +647,7 @@ export default function AppPage() {
 
       if (account && freeBotAddress.toLowerCase() === account.toLowerCase()) {
         console.log("[v0] Refreshing current user data after receiving free bot")
-        await refreshUser(matrix, account)
+        await refreshUser(matrix, usdt, account) // Pass usdt contract
       }
 
       setHasFreeBot(true)
@@ -685,7 +690,7 @@ export default function AppPage() {
       await tx.wait()
       setStatus("Stake withdrawn successfully!")
       setWithdrawAmount("")
-      await refreshUser(matrix, account!)
+      await refreshUser(matrix, usdt, account!) // Pass usdt contract
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -727,7 +732,7 @@ export default function AppPage() {
       const tx = await matrix.buyBot("")
       await tx.wait()
       setStatus("✓ Referral code generated successfully!")
-      await refreshUser(matrix, account!)
+      await refreshUser(matrix, usdt, account!) // Pass usdt contract
     } catch (e: any) {
       console.error("[v0] Generate referral code error:", e)
       setError(e.message || String(e))
