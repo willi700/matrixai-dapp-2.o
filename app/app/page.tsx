@@ -890,7 +890,7 @@ export default function AppPage() {
               <button
                 onClick={connect}
                 disabled={isConnecting}
-                className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 disabled:from-gray-500 disabled:to-gray-600 disabled:cursor-not-allowed text-white px-8 py-3 rounded-lg font-semibold text-lg shadow-lg transition-all"
+                className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 disabled:from-gray-500 disabled:to-gray-600 disabled:cursor-not-allowed text-white px-6 py-2.5 rounded-lg font-semibold text-base shadow-lg transition-all"
               >
                 {isConnecting ? "Connecting..." : "Connect Wallet"}
               </button>
