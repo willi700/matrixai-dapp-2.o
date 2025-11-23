@@ -828,30 +828,31 @@ export default function AppPage() {
           )}
         </div>
 
-        <div className="max-w-5xl mx-auto px-6 pb-4">
-          <div className="bg-gradient-to-br from-emerald-900/30 via-teal-900/30 to-blue-900/30 backdrop-blur-sm p-6 rounded-xl border border-emerald-500/40 shadow-lg">
+        {/* Hero Section */}
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 pb-4">
+          <div className="bg-gradient-to-br from-emerald-900/30 via-teal-900/30 to-blue-900/30 backdrop-blur-sm p-4 sm:p-6 rounded-xl border border-emerald-500/40 shadow-lg">
             <div className="text-center">
-              <h1 className="text-2xl md:text-3xl font-bold text-emerald-300 mb-2">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-emerald-300 mb-2">
                 Autonomous Staking and Money Market
               </h1>
-              <p className="text-sm text-gray-300 max-w-3xl mx-auto leading-relaxed">
+              <p className="text-xs sm:text-sm text-gray-300 max-w-3xl mx-auto leading-relaxed">
                 {
                   "Stake BEP20 USDT, let AI backed strategies and real world money market allocations work for you. Earn daily yields, enjoy transparent on chain accounting, and participate in community rewards."
                 }
               </p>
-              <div className="grid md:grid-cols-3 gap-3 mt-4">
-                <div className="bg-gray-900/40 border border-emerald-500/30 rounded-lg p-3">
-                  <div className="text-xl mb-1">{"🤖"}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 mt-4">
+                <div className="bg-gray-900/40 border border-emerald-500/30 rounded-lg p-2 sm:p-3">
+                  <div className="text-lg sm:text-xl mb-1">{"🤖"}</div>
                   <div className="text-xs font-semibold text-emerald-300">AI-Powered Returns</div>
                   <div className="text-xs text-gray-400 mt-0.5">{"0.55% daily yields"}</div>
                 </div>
-                <div className="bg-gray-900/40 border border-blue-500/30 rounded-lg p-3">
-                  <div className="text-xl mb-1">{"🔗"}</div>
+                <div className="bg-gray-900/40 border border-blue-500/30 rounded-lg p-2 sm:p-3">
+                  <div className="text-lg sm:text-xl mb-1">{"🔗"}</div>
                   <div className="text-xs font-semibold text-blue-300">Transparent On-Chain</div>
                   <div className="text-xs text-gray-400 mt-0.5">Verifiable accounting</div>
                 </div>
-                <div className="bg-gray-900/40 border border-amber-500/30 rounded-lg p-3">
-                  <div className="text-xl mb-1">{"💰"}</div>
+                <div className="bg-gray-900/40 border border-amber-500/30 rounded-lg p-2 sm:p-3">
+                  <div className="text-lg sm:text-xl mb-1">{"💰"}</div>
                   <div className="text-xs font-semibold text-amber-300">Community Rewards</div>
                   <div className="text-xs text-gray-400 mt-0.5">{"50% referral earnings"}</div>
                 </div>
@@ -860,20 +861,23 @@ export default function AppPage() {
           </div>
         </div>
 
-        <div className="max-w-5xl mx-auto px-6 pb-4">
-          <div className="bg-gradient-to-r from-purple-900/40 to-pink-900/40 backdrop-blur-sm p-4 rounded-xl border border-purple-500/40">
-            <h2 className="text-lg font-bold text-purple-300 mb-3 text-center">{"📊 Platform Statistics"}</h2>
-            <div className="grid md:grid-cols-3 gap-3">
-              <div className="text-center">
-                <div className="text-xl font-bold text-purple-200">{formatBalance(totalStaked)} USDT</div>
+        {/* Platform Statistics */}
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 pb-4">
+          <div className="bg-gradient-to-r from-purple-900/40 to-pink-900/40 backdrop-blur-sm p-3 sm:p-4 rounded-xl border border-purple-500/40">
+            <h2 className="text-base sm:text-lg font-bold text-purple-300 mb-2 sm:mb-3 text-center">
+              {"📊 Platform Statistics"}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
+              <div className="text-center bg-gray-900/30 rounded-lg p-2">
+                <div className="text-lg sm:text-xl font-bold text-purple-200">{formatBalance(totalStaked)} USDT</div>
                 <div className="text-xs text-gray-400 mt-0.5">Total Value Locked</div>
               </div>
-              <div className="text-center">
-                <div className="text-xl font-bold text-pink-200">{account ? referralCount : "-"}</div>
+              <div className="text-center bg-gray-900/30 rounded-lg p-2">
+                <div className="text-lg sm:text-xl font-bold text-pink-200">{account ? referralCount : "-"}</div>
                 <div className="text-xs text-gray-400 mt-0.5">Your Referrals</div>
               </div>
-              <div className="text-center">
-                <div className="text-xl font-bold text-purple-200">{"0.55%"}</div>
+              <div className="text-center bg-gray-900/30 rounded-lg p-2">
+                <div className="text-lg sm:text-xl font-bold text-purple-200">{"0.55%"}</div>
                 <div className="text-xs text-gray-400 mt-0.5">Daily Returns</div>
               </div>
             </div>
@@ -921,15 +925,17 @@ export default function AppPage() {
 
               {/* Main Dashboard - Show to all connected users on mainnet */}
               {account && isCorrectNetwork && !contractValidationError ? (
-                <div className="space-y-4">
-                  <div className="grid md:grid-cols-3 gap-3">
+                <div className="space-y-3 sm:space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
                     <div className="bg-gray-900/50 border border-emerald-500/30 rounded-lg p-3">
                       <div className="text-xs text-gray-400 mb-1">Wallet Balance</div>
-                      <div className="text-xl font-bold text-emerald-300">{formatBalance(walletBalance)} USDT</div>
+                      <div className="text-lg sm:text-xl font-bold text-emerald-300">
+                        {formatBalance(walletBalance)} USDT
+                      </div>
                     </div>
                     <div className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-3">
                       <div className="text-xs text-gray-400 mb-1">Staked Balance</div>
-                      <div className="text-xl font-bold text-blue-300 flex items-center gap-2">
+                      <div className="text-lg sm:text-xl font-bold text-blue-300 flex items-center gap-2">
                         {formatBalance(userInfo.stakeAmount)} USDT
                         {userInfo.botAccess && (
                           <span className="text-xs bg-green-500/20 text-green-300 px-2 py-0.5 rounded">
@@ -940,30 +946,32 @@ export default function AppPage() {
                     </div>
                     <div className="bg-gray-900/50 border border-amber-500/30 rounded-lg p-3">
                       <div className="text-xs text-gray-400 mb-1">Profit Earned</div>
-                      <div className="text-xl font-bold text-amber-300">
+                      <div className="text-lg sm:text-xl font-bold text-amber-300">
                         {formatBalance(userInfo.withdrawableStakeProfit)} USDT
                       </div>
                     </div>
                   </div>
 
-                  <div className="grid md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                     {/* Buy AI Agent Section */}
-                    <div className="bg-gray-900/50 border border-purple-500/30 rounded-lg p-4">
-                      <h3 className="text-lg font-bold text-purple-300 mb-3">{"🤖 AI Agent"}</h3>
-                      <div className="space-y-3">
-                        <div className="bg-purple-900/20 border border-purple-500/20 rounded p-3">
-                          <div className="text-sm text-gray-400">Agent Price</div>
-                          <div className="text-lg font-bold text-purple-200">{formatBalance(botPrice)} USDT</div>
+                    <div className="bg-gray-900/50 border border-purple-500/30 rounded-lg p-3 sm:p-4">
+                      <h3 className="text-base sm:text-lg font-bold text-purple-300 mb-2 sm:mb-3">{"🤖 AI Agent"}</h3>
+                      <div className="space-y-2 sm:space-y-3">
+                        <div className="bg-purple-900/20 border border-purple-500/20 rounded p-2 sm:p-3">
+                          <div className="text-xs sm:text-sm text-gray-400">Agent Price</div>
+                          <div className="text-base sm:text-lg font-bold text-purple-200">
+                            {formatBalance(botPrice)} USDT
+                          </div>
                         </div>
                         {referralCode && (
-                          <div className="text-xs text-amber-300 bg-amber-900/20 p-2 rounded">
+                          <div className="text-xs sm:text-sm text-amber-300 bg-amber-900/20 p-1 sm:p-2 rounded">
                             Using referral code: {referralCode}
                           </div>
                         )}
                         <button
                           onClick={buyBot}
                           disabled={userInfo.botAccess}
-                          className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2.5 rounded-lg font-semibold transition-all text-sm"
+                          className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2 rounded font-semibold transition-all text-xs sm:text-sm"
                         >
                           {userInfo.botAccess ? "✓ Agent Active" : "Purchase AI Agent"}
                         </button>
@@ -971,11 +979,13 @@ export default function AppPage() {
                     </div>
 
                     {/* Stake USDT Section */}
-                    <div className="bg-gray-900/50 border border-emerald-500/30 rounded-lg p-4">
-                      <h3 className="text-lg font-bold text-emerald-300 mb-3">{"💰 Stake USDT"}</h3>
-                      <div className="space-y-3">
+                    <div className="bg-gray-900/50 border border-emerald-500/30 rounded-lg p-3 sm:p-4">
+                      <h3 className="text-base sm:text-lg font-bold text-emerald-300 mb-2 sm:mb-3">
+                        {"💰 Stake USDT"}
+                      </h3>
+                      <div className="space-y-2 sm:space-y-3">
                         <div>
-                          <label className="block text-xs text-gray-400 mb-1.5">
+                          <label className="block text-xs text-gray-400 mb-1">
                             Amount (Min: {formatBalance(minDeposit)} USDT)
                           </label>
                           <input
@@ -990,7 +1000,7 @@ export default function AppPage() {
                         <button
                           onClick={deposit}
                           disabled={!userInfo.botAccess}
-                          className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2.5 rounded-lg font-semibold transition-all text-sm"
+                          className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2 rounded font-semibold transition-all text-xs sm:text-sm"
                         >
                           {userInfo.botAccess ? "Stake USDT" : "AI Agent Required"}
                         </button>
@@ -1001,19 +1011,19 @@ export default function AppPage() {
                     </div>
 
                     {/* Claim Profit Section */}
-                    <div className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-4">
-                      <h3 className="text-lg font-bold text-blue-300 mb-3">{"💎 Claim Profit"}</h3>
-                      <div className="space-y-3">
-                        <div className="bg-blue-900/20 border border-blue-500/20 rounded p-3">
-                          <div className="text-xs text-gray-400">Available Profit</div>
-                          <div className="text-lg font-bold text-blue-200">
+                    <div className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-3 sm:p-4">
+                      <h3 className="text-base sm:text-lg font-bold text-blue-300 mb-2 sm:mb-3">{"💎 Claim Profit"}</h3>
+                      <div className="space-y-2 sm:space-y-3">
+                        <div className="bg-blue-900/20 border border-blue-500/20 rounded p-2 sm:p-3">
+                          <div className="text-xs sm:text-sm text-gray-400">Available Profit</div>
+                          <div className="text-base sm:text-lg font-bold text-blue-200">
                             {formatBalance(userInfo.withdrawableStakeProfit)} USDT
                           </div>
                         </div>
                         <button
                           onClick={claimProfit}
                           disabled={Number(userInfo.withdrawableStakeProfit) <= 0}
-                          className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2.5 rounded-lg font-semibold transition-all text-sm"
+                          className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2 rounded font-semibold transition-all text-xs sm:text-sm"
                         >
                           {Number(userInfo.withdrawableStakeProfit) > 0 ? "Claim Profit" : "No Profit to Claim"}
                         </button>
@@ -1021,11 +1031,13 @@ export default function AppPage() {
                     </div>
 
                     {/* Withdraw Stake Section */}
-                    <div className="bg-gray-900/50 border border-orange-500/30 rounded-lg p-4">
-                      <h3 className="text-lg font-bold text-orange-300 mb-3">{"🔓 Withdraw Stake"}</h3>
-                      <div className="space-y-3">
+                    <div className="bg-gray-900/50 border border-orange-500/30 rounded-lg p-3 sm:p-4">
+                      <h3 className="text-base sm:text-lg font-bold text-orange-300 mb-2 sm:mb-3">
+                        {"🔓 Withdraw Stake"}
+                      </h3>
+                      <div className="space-y-2 sm:space-y-3">
                         <div>
-                          <label className="block text-xs text-gray-400 mb-1.5">Withdraw Amount</label>
+                          <label className="block text-xs text-gray-400 mb-1">Withdraw Amount</label>
                           <input
                             type="number"
                             value={withdrawAmount}
@@ -1036,7 +1048,7 @@ export default function AppPage() {
                         </div>
                         <button
                           onClick={withdrawStake}
-                          className="w-full bg-orange-600 hover:bg-orange-700 text-white py-2.5 rounded-lg font-semibold transition-all text-sm"
+                          className="w-full bg-orange-600 hover:bg-orange-700 text-white py-2 rounded font-semibold transition-all text-xs sm:text-sm"
                         >
                           Withdraw
                         </button>
@@ -1045,14 +1057,14 @@ export default function AppPage() {
                   </div>
 
                   {/* Referral Section - Full width */}
-                  <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-4">
-                    <h3 className="text-lg font-bold text-purple-300 mb-3">
+                  <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-3 sm:p-4">
+                    <h3 className="text-base sm:text-lg font-bold text-purple-300 mb-2 sm:mb-3">
                       {userReferralCode ? "🔗 Your Referral Link" : "⚠️ Generate Referral Code"}
                     </h3>
 
                     {userReferralCode ? (
-                      <div className="space-y-3">
-                        <div className="bg-gray-900/50 p-2.5 rounded border border-purple-500/20">
+                      <div className="space-y-2 sm:space-y-3">
+                        <div className="bg-gray-900/50 p-2 rounded border border-purple-500/20">
                           <input
                             type="text"
                             value={`${typeof window !== "undefined" ? window.location.origin : ""}/app?ref=${userReferralCode}`}
@@ -1060,20 +1072,20 @@ export default function AppPage() {
                             className="w-full bg-transparent text-purple-200 text-xs font-mono outline-none"
                           />
                         </div>
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs sm:text-sm text-gray-400">
                           Earn 50% commission ({formatBalance(String(Number(botPrice) / 2))} USDT) for each AI Agent
                           purchased using your code!
                         </p>
-                        <div className="grid md:grid-cols-2 gap-3">
-                          <div className="bg-purple-900/20 border border-purple-500/20 rounded p-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+                          <div className="bg-purple-900/20 border border-purple-500/20 rounded p-2 sm:p-3">
                             <div className="text-xs text-gray-400">Pending Rewards</div>
-                            <div className="text-lg font-bold text-purple-200">
+                            <div className="text-base sm:text-lg font-bold text-purple-200">
                               {formatBalance(userInfo.pendingReferral)} USDT
                             </div>
                           </div>
-                          <div className="bg-purple-900/20 border border-purple-500/20 rounded p-3">
+                          <div className="bg-purple-900/20 border border-purple-500/20 rounded p-2 sm:p-3">
                             <div className="text-xs text-gray-400">Total Earned</div>
-                            <div className="text-lg font-bold text-purple-200">
+                            <div className="text-base sm:text-lg font-bold text-purple-200">
                               {formatBalance(userInfo.claimedReferral)} USDT
                             </div>
                           </div>
@@ -1081,21 +1093,21 @@ export default function AppPage() {
                         <button
                           onClick={claimReferral}
                           disabled={Number(userInfo.pendingReferral) <= 0}
-                          className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2.5 rounded-lg font-semibold transition-all text-sm"
+                          className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2 rounded font-semibold transition-all text-xs sm:text-sm"
                         >
                           {Number(userInfo.pendingReferral) > 0 ? "Claim Referral Rewards" : "No Rewards to Claim"}
                         </button>
                       </div>
                     ) : (
-                      <div className="space-y-3">
-                        <p className="text-sm text-gray-400">
+                      <div className="space-y-2 sm:space-y-3">
+                        <p className="text-xs sm:text-sm text-gray-400">
                           Generate your unique referral code to start earning commissions. You need an AI Agent to
                           create a referral link.
                         </p>
                         <button
                           onClick={generateReferralCode}
                           disabled={!userInfo.botAccess}
-                          className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2.5 rounded-lg font-semibold transition-all text-sm"
+                          className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2 rounded font-semibold transition-all text-xs sm:text-sm"
                         >
                           {userInfo.botAccess ? "Generate My Referral Code" : "AI Agent Required"}
                         </button>
@@ -1139,15 +1151,15 @@ export default function AppPage() {
                     <div className="text-2xl font-bold text-purple-300">{formatBalance(communityPoolBalance)} USDT</div>
                   </div>
 
-                  <div className="grid md:grid-cols-2 gap-6">
-                    <div className="space-y-4">
-                      <h3 className="font-semibold text-red-200">Give Free AI Agent</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                    <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Give Free AI Agent</h3>
                       <input
                         type="text"
                         placeholder="User address"
                         value={freeBotAddress}
                         onChange={(e) => setFreeBotAddress(e.target.value)}
-                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-white"
+                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
                       />
                       <button
                         onClick={giveFreeBotToUser}
@@ -1170,14 +1182,14 @@ export default function AppPage() {
                       )}
                     </div>
 
-                    <div className="space-y-4">
-                      <h3 className="font-semibold text-red-200">Set Bot Price</h3>
+                    <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Set Bot Price</h3>
                       <input
                         type="number"
                         placeholder="New bot price (USDT)"
                         value={newBotPrice}
                         onChange={(e) => setNewBotPrice(e.target.value)}
-                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-white"
+                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
                       />
                       <button
                         onClick={async () => {
@@ -1199,14 +1211,14 @@ export default function AppPage() {
                       </button>
                     </div>
 
-                    <div className="space-y-4">
-                      <h3 className="font-semibold text-red-200">Set Min Deposit</h3>
+                    <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Set Min Deposit</h3>
                       <input
                         type="number"
                         placeholder="Min deposit (USDT)"
                         value={newMinDeposit}
                         onChange={(e) => setNewMinDeposit(e.target.value)}
-                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-white"
+                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
                       />
                       <button
                         onClick={async () => {
@@ -1228,21 +1240,21 @@ export default function AppPage() {
                       </button>
                     </div>
 
-                    <div className="space-y-4">
-                      <h3 className="font-semibold text-red-200">Withdraw for Investment</h3>
+                    <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Withdraw for Investment</h3>
                       <input
                         type="number"
                         placeholder="Amount (USDT)"
                         value={investAmount}
                         onChange={(e) => setInvestAmount(e.target.value)}
-                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-white"
+                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
                       />
                       <input
                         type="text"
                         placeholder="Recipient address"
                         value={investRecipient}
                         onChange={(e) => setInvestRecipient(e.target.value)}
-                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-white"
+                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
                       />
                       <button
                         onClick={withdrawForInvestment}
@@ -1252,14 +1264,14 @@ export default function AppPage() {
                       </button>
                     </div>
 
-                    <div className="space-y-4">
-                      <h3 className="font-semibold text-red-200">Return Investment Funds</h3>
+                    <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Return Investment Funds</h3>
                       <input
                         type="number"
                         placeholder="Amount (USDT)"
                         value={returnAmount}
                         onChange={(e) => setReturnAmount(e.target.value)}
-                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-white"
+                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
                       />
                       <button
                         onClick={depositReturnFunds}
@@ -1269,8 +1281,8 @@ export default function AppPage() {
                       </button>
                     </div>
 
-                    <div className="space-y-4">
-                      <h3 className="font-semibold text-red-200">Contract Control</h3>
+                    <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Contract Control</h3>
                       <button
                         onClick={claimAdminEarnings}
                         className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded transition-all"
@@ -1294,14 +1306,14 @@ export default function AppPage() {
                       )}
                     </div>
 
-                    <div className="space-y-4">
-                      <h3 className="font-semibold text-red-200">Emergency Withdraw</h3>
+                    <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Emergency Withdraw</h3>
                       <input
                         type="text"
                         placeholder="Recipient address"
                         value={emergencyWithdrawAddress}
                         onChange={(e) => setEmergencyWithdrawAddress(e.target.value)}
-                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-white"
+                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
                       />
                       <button
                         onClick={emergencyWithdraw}
