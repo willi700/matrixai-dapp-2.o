@@ -75,6 +75,7 @@ export default function AppPage() {
   const [contractValidationError, setContractValidationError] = useState<string | null>(null)
 
   const [copiedReferral, setCopiedReferral] = useState(false)
+  const [isGeneratingReferral, setIsGeneratingReferral] = useState(false)
 
   // Admin check is now determined by isOwner state, assuming isOwner is set correctly
   const isAdmin = isOwner
@@ -736,18 +737,32 @@ export default function AppPage() {
   }
 
   async function generateReferralCode() {
+    if (isGeneratingReferral) return // Prevent multiple clicks
+
     try {
+      setIsGeneratingReferral(true)
       setError("")
-      setStatus("")
       setStatus("Generating your referral code...")
+
+      console.log("[v0] Starting referral code generation...")
       const tx = await matrix.buyBot("")
+      console.log("[v0] Transaction sent, waiting for confirmation...")
+
       await tx.wait()
+      console.log("[v0] Transaction confirmed!")
+
+      setStatus("Referral code generated! Refreshing data...")
+      await refreshUser(matrix, usdt, account!)
+
       setStatus("✓ Referral code generated successfully!")
-      await refreshUser(matrix, usdt, account!) // Pass usdt contract
+      setTimeout(() => setStatus(""), 3000)
     } catch (e: any) {
       console.error("[v0] Generate referral code error:", e)
-      setError(e.message || String(e))
+      const errorMsg = e.message || String(e)
+      setError(`Failed to generate referral code: ${errorMsg}`)
       setStatus("")
+    } finally {
+      setIsGeneratingReferral(false)
     }
   }
 
@@ -1126,10 +1141,14 @@ export default function AppPage() {
                         </p>
                         <button
                           onClick={generateReferralCode}
-                          disabled={!userInfo.botAccess}
+                          disabled={!userInfo.botAccess || isGeneratingReferral}
                           className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2 rounded font-semibold transition-all text-xs sm:text-sm"
                         >
-                          {userInfo.botAccess ? "Generate My Referral Code" : "AI Agent Required"}
+                          {isGeneratingReferral
+                            ? "Generating..."
+                            : !userInfo.botAccess
+                              ? "Purchase AI Agent First"
+                              : "Generate Referral Code"}
                         </button>
                       </div>
                     )}
