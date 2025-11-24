@@ -74,6 +74,8 @@ export default function AppPage() {
   const [showMobileInstructions, setShowMobileInstructions] = useState(false)
   const [contractValidationError, setContractValidationError] = useState<string | null>(null)
 
+  const [copiedReferral, setCopiedReferral] = useState(false)
+
   // Admin check is now determined by isOwner state, assuming isOwner is set correctly
   const isAdmin = isOwner
 
@@ -196,6 +198,7 @@ export default function AppPage() {
       setAccount(null)
       setIsConnecting(false)
       localStorage.removeItem("connectedWallet")
+      localStorage.removeItem("connectedProvider")
     }
   }
 
@@ -1064,13 +1067,30 @@ export default function AppPage() {
 
                     {userReferralCode ? (
                       <div className="space-y-2 sm:space-y-3">
-                        <div className="bg-gray-900/50 p-2 rounded border border-purple-500/20">
-                          <input
-                            type="text"
-                            value={`${typeof window !== "undefined" ? window.location.origin : ""}/app?ref=${userReferralCode}`}
-                            readOnly
-                            className="w-full bg-transparent text-purple-200 text-xs font-mono outline-none"
-                          />
+                        <div className="flex gap-2">
+                          <div className="flex-1 bg-gray-900/50 p-2 rounded border border-purple-500/20">
+                            <input
+                              type="text"
+                              value={`${typeof window !== "undefined" ? window.location.origin : ""}/app?ref=${userReferralCode}`}
+                              readOnly
+                              className="w-full bg-transparent text-purple-200 text-xs font-mono outline-none"
+                            />
+                          </div>
+                          <button
+                            onClick={() => {
+                              const link = `${typeof window !== "undefined" ? window.location.origin : ""}/app?ref=${userReferralCode}`
+                              navigator.clipboard.writeText(link)
+                              setCopiedReferral(true)
+                              setStatus("✓ Referral link copied to clipboard!")
+                              setTimeout(() => {
+                                setCopiedReferral(false)
+                                setStatus("")
+                              }, 3000)
+                            }}
+                            className="bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded font-semibold transition-all text-xs sm:text-sm whitespace-nowrap"
+                          >
+                            {copiedReferral ? "✓ Copied" : "📋 Copy"}
+                          </button>
                         </div>
                         <p className="text-xs sm:text-sm text-gray-400">
                           Earn 50% commission ({formatBalance(String(Number(botPrice) / 2))} USDT) for each AI Agent

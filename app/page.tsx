@@ -83,7 +83,7 @@ export default function Home() {
                 <span className="text-primary drop-shadow-2xl">MatrixAI</span>
                 <br />
                 <span className="text-xl sm:text-2xl md:text-3xl lg:text-5xl text-foreground/90 font-light">
-                  Autonomous Staking + Money Market
+                  Autonomous Staking and Money Market
                 </span>
               </h1>
 
@@ -227,9 +227,9 @@ export default function Home() {
                   <div className="glass-card p-4 sm:p-6 lg:p-8 rounded-xl backdrop-blur-md bg-black/40 border-primary/20">
                     <p className="text-sm sm:text-base lg:text-lg text-foreground/90 leading-relaxed mb-4 sm:mb-6">
                       Money market funds provide short-term liquidity and earn yield by lending to institutions and
-                      using high-quality, low-duration instruments. MatrixAI collaborates with vetted investment
-                      operators to deploy portions of pooled capital into low-risk money market products — improving
-                      yield stability and enabling daily profit distributions to our community.
+                      using high-quality duration instruments. MatrixAI collaborates with vetted investment operators to
+                      deploy portions of pooled capital into low-risk money market products, improving yield stability
+                      and enabling daily profit distributions to our community.
                     </p>
                     <div className="p-3 sm:p-4 rounded-xl bg-primary/10 border border-primary/30">
                       <p className="text-xs sm:text-sm text-foreground/80 leading-relaxed">
