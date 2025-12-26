@@ -54,10 +54,8 @@ export default function AppPage() {
   const [availableWallets, setAvailableWallets] = useState<Array<{ name: string; provider: any }>>([])
   const [freeBotAddress, setFreeBotAddress] = useState("")
   const [hasFreeBot, setHasFreeBot] = useState<boolean | null>(null)
-  // Removed unused state variables
-  // const [newLockDuration, setNewLockDuration] = useState("")
-  // const [newDailyRate, setNewDailyRate] = useState("")
-  // const [newCommunityPoolBp, setNewCommunityPoolBp] = useState("")
+  const [dailyYield, setDailyYield] = useState<string>("0.55")
+  const [newDailyYield, setNewDailyYield] = useState<string>("")
   const [emergencyWithdrawAddress, setEmergencyWithdrawAddress] = useState("")
   const [isPaused, setIsPaused] = useState(false)
   const [userReferralCode, setUserReferralCode] = useState("")
@@ -77,7 +75,7 @@ export default function AppPage() {
   const [copiedReferral, setCopiedReferral] = useState(false)
   const [isGeneratingReferral, setIsGeneratingReferral] = useState(false)
 
-  // Admin check is now determined by isOwner state, assuming isOwner is set correctly
+  // Admin check is now determined by isOwner state, assuming is owner is set correctly
   const isAdmin = isOwner
 
   useEffect(() => {
@@ -425,6 +423,7 @@ export default function AppPage() {
         mat.totalStaked(),
       ])
 
+      setDailyYield((Number(dailyRate) / 100).toFixed(2))
       setTotalStaked(fromUnits(platformTotalStaked))
       console.log("[v0] Platform total staked:", ethers.formatUnits(platformTotalStaked, 18), "USDT")
 
@@ -862,7 +861,7 @@ export default function AppPage() {
                 <div className="bg-gray-900/40 border border-emerald-500/30 rounded-lg p-2 sm:p-3">
                   <div className="text-lg sm:text-xl mb-1">{"🤖"}</div>
                   <div className="text-xs font-semibold text-emerald-300">AI-Powered Returns</div>
-                  <div className="text-xs text-gray-400 mt-0.5">{"0.55% daily yields"}</div>
+                  <div className="text-xs text-gray-400 mt-0.5">{`${dailyYield}% daily yields`}</div>
                 </div>
                 <div className="bg-gray-900/40 border border-blue-500/30 rounded-lg p-2 sm:p-3">
                   <div className="text-lg sm:text-xl mb-1">{"🔗"}</div>
@@ -895,7 +894,7 @@ export default function AppPage() {
                 <div className="text-xs text-gray-400 mt-0.5">Your Referrals</div>
               </div>
               <div className="text-center bg-gray-900/30 rounded-lg p-2">
-                <div className="text-lg sm:text-xl font-bold text-purple-200">{"0.55%"}</div>
+                <div className="text-lg sm:text-xl font-bold text-purple-200">{`${dailyYield}%`}</div>
                 <div className="text-xs text-gray-400 mt-0.5">Daily Returns</div>
               </div>
             </div>
@@ -1219,6 +1218,47 @@ export default function AppPage() {
                           {hasFreeBot ? "✓ Has free bot" : "✗ No free bot"}
                         </div>
                       )}
+                    </div>
+
+                    <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Adjust Daily Yield</h3>
+                      <div className="flex flex-col gap-2">
+                        <div className="text-xs text-gray-400">Current Rate: {dailyYield}%</div>
+                        <input
+                          type="number"
+                          step="0.01"
+                          placeholder="New rate % (e.g. 0.60)"
+                          value={newDailyYield}
+                          onChange={(e) => setNewDailyYield(e.target.value)}
+                          className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
+                        />
+                      </div>
+                      <button
+                        onClick={async () => {
+                          if (!matrix || !newDailyYield) return
+                          try {
+                            // Convert percentage to basis points (0.55% -> 55 BP)
+                            const bp = Math.floor(Number.parseFloat(newDailyYield) * 100)
+                            if (isNaN(bp) || bp <= 0) throw new Error("Invalid yield rate")
+
+                            setStatus(`Updating yield to ${newDailyYield}% (${bp} BP)...`)
+                            const tx = await matrix.setDailyRateBp(bp)
+                            await tx.wait()
+
+                            setDailyYield(newDailyYield)
+                            setNewDailyYield("")
+                            setStatus("Yield rate updated successfully!")
+                            setTimeout(() => setStatus(""), 3000)
+                          } catch (e: any) {
+                            console.error("[v0] Yield update error:", e)
+                            setError(e.message || "Failed to update yield rate")
+                            setTimeout(() => setError(""), 5000)
+                          }
+                        }}
+                        className="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded transition-all"
+                      >
+                        Update Yield Rate
+                      </button>
                     </div>
 
                     <div className="space-y-3 sm:space-y-4">
