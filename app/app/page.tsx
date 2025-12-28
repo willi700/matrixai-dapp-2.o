@@ -57,6 +57,10 @@ export default function AppPage() {
   const [dailyYield, setDailyYield] = useState<string>("0.55")
   const [newDailyYield, setNewDailyYield] = useState<string>("")
   const [emergencyWithdrawAddress, setEmergencyWithdrawAddress] = useState("")
+  const [isRewardsPaused, setIsRewardsPaused] = useState(false)
+  const [communityPoolBp, setCommunityPoolBp] = useState("0")
+  const [newCommunityPoolBp, setNewCommunityPoolBp] = useState("")
+
   const [isPaused, setIsPaused] = useState(false)
   const [userReferralCode, setUserReferralCode] = useState("")
   const [newMinDeposit, setNewMinDeposit] = useState("0") // Declare newMinDeposit
@@ -74,6 +78,8 @@ export default function AppPage() {
 
   const [copiedReferral, setCopiedReferral] = useState(false)
   const [isGeneratingReferral, setIsGeneratingReferral] = useState(false)
+
+  const [loading, setLoading] = useState(true)
 
   // Admin check is now determined by isOwner state, assuming is owner is set correctly
   const isAdmin = isOwner
@@ -160,6 +166,11 @@ export default function AppPage() {
 
       const paused = await matrixContract.paused()
       setIsPaused(paused)
+
+      // Load community pool BP and check if rewards are paused
+      const communityPoolBasisPoints = await matrixContract.communityPoolBp()
+      setCommunityPoolBp(String(communityPoolBasisPoints))
+      setIsRewardsPaused(communityPoolBasisPoints === 0)
 
       // Check current network
       const network = await browserProvider.getNetwork()
@@ -608,6 +619,43 @@ export default function AppPage() {
       await tx.wait()
       setStatus("Referral claimed")
       await refreshUser(matrix, usdt, account!) // Pass usdt contract
+    } catch (e: any) {
+      setError(e.message || String(e))
+    }
+  }
+
+  async function pauseRewards() {
+    try {
+      setError("")
+      setStatus("")
+      // The contract uses setCommunityPoolBp(0) to effectively pause rewards
+      const tx = await matrix.setCommunityPoolBp(0)
+      setStatus("Pausing community rewards...")
+      await tx.wait()
+      setStatus("Community rewards paused!")
+      setIsRewardsPaused(true)
+      setCommunityPoolBp("0")
+    } catch (e: any) {
+      setError(e.message || String(e))
+    }
+  }
+
+  async function resumeRewards() {
+    try {
+      setError("")
+      setStatus("")
+      if (!newCommunityPoolBp || isNaN(Number(newCommunityPoolBp))) {
+        setError("Please enter a valid Basis Points value to resume")
+        return
+      }
+      const bp = Number(newCommunityPoolBp)
+      const tx = await matrix.setCommunityPoolBp(bp)
+      setStatus(`Resuming rewards with ${bp} BP...`)
+      await tx.wait()
+      setStatus("Community rewards resumed!")
+      setIsRewardsPaused(false)
+      setCommunityPoolBp(newCommunityPoolBp)
+      setNewCommunityPoolBp("")
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -1358,6 +1406,41 @@ export default function AppPage() {
                       >
                         Return Funds
                       </button>
+                    </div>
+
+                    <div className="space-y-3 sm:space-y-4">
+                      {/* added community reward management to the Admin Panel UI */}
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Community Rewards Control</h3>
+                      <div className="flex flex-col gap-2">
+                        <div className="text-xs text-gray-400">Current Setting: {communityPoolBp} BP</div>
+                        <input
+                          type="number"
+                          placeholder="New BP (e.g. 100 for 1%)"
+                          value={newCommunityPoolBp}
+                          onChange={(e) => setNewCommunityPoolBp(e.target.value)}
+                          className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          onClick={pauseRewards}
+                          disabled={isRewardsPaused}
+                          className={`py-2 rounded transition-all text-white ${isRewardsPaused ? "bg-gray-600 cursor-not-allowed" : "bg-amber-600 hover:bg-amber-700"}`}
+                        >
+                          Pause Rewards
+                        </button>
+                        <button
+                          onClick={resumeRewards}
+                          className="bg-green-600 hover:bg-green-700 text-white py-2 rounded transition-all"
+                        >
+                          Update/Resume
+                        </button>
+                      </div>
+                      {isRewardsPaused && (
+                        <div className="text-xs text-amber-400 mt-1 italic">
+                          Rewards are currently set to 0 BP (Paused)
+                        </div>
+                      )}
                     </div>
 
                     <div className="space-y-3 sm:space-y-4">
