@@ -1,6 +1,6 @@
 import { ethers } from "ethers"
 
-const MATRIXAI_ABI = [
+const RAVO_ABI = [
   {
     inputs: [
       { internalType: "address", name: "_usdt", type: "address" },
@@ -488,7 +488,7 @@ export function getContracts(signerOrProvider: any, matrixAddr?: string, usdtAdd
 
   console.log("[v0] Using contract addresses:", { matrixAddr: finalMatrixAddr, usdtAddr: finalUsdtAddr })
 
-  const matrix = new ethers.Contract(finalMatrixAddr, MATRIXAI_ABI, signerOrProvider)
+  const matrix = new ethers.Contract(finalMatrixAddr, RAVO_ABI, signerOrProvider)
   const usdt = new ethers.Contract(finalUsdtAddr, ERC20_ABI, signerOrProvider)
 
   return { matrixContract: matrix, usdtContract: usdt, matrixAddress: finalMatrixAddr, usdtAddress: finalUsdtAddr }

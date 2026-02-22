@@ -1,4 +1,4 @@
-# MatrixAI DApp
+# Ravo DApp
 
 A Next.js decentralized application for autonomous staking with money market integration on Binance Smart Chain.
 
@@ -14,13 +14,13 @@ A Next.js decentralized application for autonomous staking with money market int
 ## Setup
 
 1. **Install dependencies:**
-   \`\`\`bash
+   ```bash
    npm install
-   \`\`\`
+   ```
 
 2. **Configure environment variables:**
    - Copy `.env.local` and update with your contract addresses
-   - Set `NEXT_PUBLIC_MATRIXAI_ADDRESS` to your deployed MatrixAI contract
+   - Set `NEXT_PUBLIC_MATRIXAI_ADDRESS` to your deployed Ravo contract
    - Set `NEXT_PUBLIC_USDT_ADDRESS` to the USDT token address
    - Set `NEXT_PUBLIC_CHAIN_ID` (56 for BSC mainnet, 97 for testnet)
 

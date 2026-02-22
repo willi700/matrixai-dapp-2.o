@@ -9,7 +9,7 @@ const inter = Inter({
 })
 
 export const metadata = {
-  title: "MatrixAI DApp",
+  title: "Ravo DApp",
   description: "Autonomous Staking + Money Market Integration",
     generator: 'v0.app'
 }
