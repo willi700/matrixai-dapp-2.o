@@ -84,6 +84,12 @@ export default function AppPage() {
   const [referralDownline, setReferralDownline] = useState<Array<{ address: string; paid: string; timestamp: number }>>([])
   const [isLoadingDownline, setIsLoadingDownline] = useState(false)
 
+  // Leadership Rewards
+  const [monthlyDividend, setMonthlyDividend] = useState("")
+  const [savedDividend, setSavedDividend] = useState("0")
+  const [leaderboardData, setLeaderboardData] = useState<Array<{ address: string; purchases: number; tier: string; share: string }>>([])
+  const [isLoadingLeaderboard, setIsLoadingLeaderboard] = useState(false)
+
   const [loading, setLoading] = useState(true)
 
   // Admin check is now determined by isOwner state, assuming is owner is set correctly
@@ -623,6 +629,9 @@ export default function AppPage() {
         fetchReferralDownline(mat, addr)
       }
 
+      // Fetch leaderboard (public, runs for all users)
+      fetchLeaderboard(mat, savedDividend)
+
       console.log("[v0] refreshUser complete!")
     } catch (e) {
       console.error("[v0] refreshUser error:", e)
@@ -688,6 +697,82 @@ export default function AppPage() {
       setReferralDownline([])
     } finally {
       setIsLoadingDownline(false)
+    }
+  }
+
+  async function fetchLeaderboard(matrixContract: any, dividend: string) {
+    try {
+      setIsLoadingLeaderboard(true)
+
+      // Query all BotPurchased events
+      const filter = matrixContract.filters.BotPurchased()
+      const events = await matrixContract.queryFilter(filter, 0, "latest")
+
+      // Count purchases per referrer (only count events that have a referrer)
+      const referrerCounts: Record<string, number> = {}
+      for (const event of events) {
+        const referrer = event.args.referrer
+        if (referrer && referrer !== ethers.ZeroAddress) {
+          referrerCounts[referrer] = (referrerCounts[referrer] || 0) + 1
+        }
+      }
+
+      // Calculate leadership pool: 30% of dividend
+      const totalDividend = Number(dividend) || 0
+      const leadershipPool = totalDividend * 0.30
+
+      // Tier allocation
+      const tier1Pool = leadershipPool * 0.50  // Elite: 50%
+      const tier2Pool = leadershipPool * 0.30  // Senior: 30%
+      const tier3Pool = leadershipPool * 0.20  // Rising: 20%
+
+      // Classify leaders into tiers (minimum 5 purchases to qualify)
+      const leaders: Array<{ address: string; purchases: number; tier: string; share: string }> = []
+      let tier1Count = 0
+      let tier2Count = 0
+      let tier3Count = 0
+
+      // First pass: count members per tier
+      for (const [addr, count] of Object.entries(referrerCounts)) {
+        if (count >= 15) tier1Count++
+        else if (count >= 10) tier2Count++
+        else if (count >= 5) tier3Count++
+      }
+
+      // Second pass: assign tiers and calculate shares
+      for (const [addr, count] of Object.entries(referrerCounts)) {
+        let tier = ""
+        let share = "0"
+
+        if (count >= 15) {
+          tier = "Elite"
+          share = tier1Count > 0 ? (tier1Pool / tier1Count).toFixed(2) : "0"
+        } else if (count >= 10) {
+          tier = "Senior"
+          share = tier2Count > 0 ? (tier2Pool / tier2Count).toFixed(2) : "0"
+        } else if (count >= 5) {
+          tier = "Rising"
+          share = tier3Count > 0 ? (tier3Pool / tier3Count).toFixed(2) : "0"
+        }
+
+        if (tier) {
+          leaders.push({ address: addr, purchases: count, tier, share })
+        }
+      }
+
+      // Sort: Elite first, then Senior, then Rising, and by purchases descending within each
+      const tierOrder: Record<string, number> = { Elite: 1, Senior: 2, Rising: 3 }
+      leaders.sort((a, b) => {
+        if (tierOrder[a.tier] !== tierOrder[b.tier]) return tierOrder[a.tier] - tierOrder[b.tier]
+        return b.purchases - a.purchases
+      })
+
+      setLeaderboardData(leaders)
+    } catch (error) {
+      console.error("[v0] Failed to fetch leaderboard:", error)
+      setLeaderboardData([])
+    } finally {
+      setIsLoadingLeaderboard(false)
     }
   }
 
