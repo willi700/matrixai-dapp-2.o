@@ -1869,6 +1869,40 @@ export default function AppPage() {
                     </div>
 
                     <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Leadership Rewards - Set Monthly Dividend</h3>
+                      <div className="flex flex-col gap-2">
+                        <div className="text-xs text-gray-400">
+                          Current Dividend: ${savedDividend} | Leadership Pool (30%): ${(Number(savedDividend) * 0.3).toFixed(2)}
+                        </div>
+                        <input
+                          type="number"
+                          placeholder="Monthly company dividend (USD)"
+                          value={monthlyDividend}
+                          onChange={(e) => setMonthlyDividend(e.target.value)}
+                          className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
+                        />
+                      </div>
+                      <button
+                        onClick={() => {
+                          if (!monthlyDividend || Number(monthlyDividend) <= 0) {
+                            setError("Enter a valid dividend amount")
+                            return
+                          }
+                          setSavedDividend(monthlyDividend)
+                          if (matrix) {
+                            fetchLeaderboard(matrix, monthlyDividend)
+                          }
+                          setStatus(`Monthly dividend set to $${monthlyDividend}. Leaderboard updated.`)
+                          setMonthlyDividend("")
+                          setTimeout(() => setStatus(""), 3000)
+                        }}
+                        className="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded transition-all"
+                      >
+                        Set Dividend & Refresh Leaderboard
+                      </button>
+                    </div>
+
+                    <div className="space-y-3 sm:space-y-4">
                       <h3 className="text-sm sm:text-base font-semibold text-red-200">Set Lock Duration</h3>
                       <div className="flex flex-col gap-2">
                         <div className="text-xs text-gray-400">Current: {currentLockDuration} days</div>
@@ -1967,6 +2001,153 @@ export default function AppPage() {
                         Emergency Withdraw All
                       </button>
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Leadership Leaderboard - Public */}
+              {leaderboardData.length > 0 && (
+                <div className="mt-6 bg-gradient-to-br from-amber-900/30 to-yellow-900/20 border border-amber-500/40 rounded-xl p-4 sm:p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-lg sm:text-xl font-bold text-amber-300">Leadership Leaderboard</h2>
+                    <button
+                      onClick={() => matrix && fetchLeaderboard(matrix, savedDividend)}
+                      disabled={isLoadingLeaderboard}
+                      className="text-xs bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 px-3 py-1 rounded transition-all disabled:opacity-50"
+                    >
+                      {isLoadingLeaderboard ? "Loading..." : "Refresh"}
+                    </button>
+                  </div>
+
+                  {/* Summary */}
+                  {Number(savedDividend) > 0 && (
+                    <div className="grid grid-cols-3 gap-2 mb-4">
+                      <div className="bg-amber-900/20 border border-amber-500/20 rounded-lg p-2 text-center">
+                        <div className="text-xs text-gray-400">Monthly Dividend</div>
+                        <div className="text-sm font-bold text-amber-200">${Number(savedDividend).toLocaleString()}</div>
+                      </div>
+                      <div className="bg-amber-900/20 border border-amber-500/20 rounded-lg p-2 text-center">
+                        <div className="text-xs text-gray-400">Leadership Pool</div>
+                        <div className="text-sm font-bold text-amber-200">${(Number(savedDividend) * 0.3).toLocaleString()}</div>
+                      </div>
+                      <div className="bg-amber-900/20 border border-amber-500/20 rounded-lg p-2 text-center">
+                        <div className="text-xs text-gray-400">Total Leaders</div>
+                        <div className="text-sm font-bold text-amber-200">{leaderboardData.length}</div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Your Tier Banner */}
+                  {account && (() => {
+                    const myEntry = leaderboardData.find(l => l.address.toLowerCase() === account.toLowerCase())
+                    if (!myEntry) return null
+                    const tierColors: Record<string, string> = {
+                      Elite: "from-yellow-500/20 to-amber-500/20 border-yellow-500/50 text-yellow-300",
+                      Senior: "from-gray-400/20 to-gray-500/20 border-gray-400/50 text-gray-300",
+                      Rising: "from-orange-500/20 to-amber-700/20 border-orange-500/50 text-orange-300",
+                    }
+                    const rank = leaderboardData.indexOf(myEntry) + 1
+                    return (
+                      <div className={`bg-gradient-to-r ${tierColors[myEntry.tier]} border rounded-lg p-3 mb-4 text-center`}>
+                        <div className="text-sm font-bold">You are a {myEntry.tier} Leader - Rank #{rank}</div>
+                        <div className="text-xs mt-1">{myEntry.purchases} purchases | Estimated Share: ${myEntry.share}</div>
+                      </div>
+                    )
+                  })()}
+
+                  {/* Tier Sections */}
+                  {["Elite", "Senior", "Rising"].map((tierName) => {
+                    const tierMembers = leaderboardData.filter(l => l.tier === tierName)
+                    if (tierMembers.length === 0) return null
+
+                    const tierConfig: Record<string, { badge: string; color: string; border: string; bg: string; poolPct: string; minPurchases: string }> = {
+                      Elite: { badge: "Tier 1", color: "text-yellow-300", border: "border-yellow-500/30", bg: "bg-yellow-900/15", poolPct: "50%", minPurchases: "15+" },
+                      Senior: { badge: "Tier 2", color: "text-gray-300", border: "border-gray-400/30", bg: "bg-gray-800/30", poolPct: "30%", minPurchases: "10-14" },
+                      Rising: { badge: "Tier 3", color: "text-orange-300", border: "border-orange-500/30", bg: "bg-orange-900/15", poolPct: "20%", minPurchases: "5-9" },
+                    }
+
+                    const config = tierConfig[tierName]
+
+                    return (
+                      <div key={tierName} className={`${config.bg} ${config.border} border rounded-lg p-3 mb-3`}>
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <span className={`text-sm font-bold ${config.color}`}>{config.badge} - {tierName} Leaders</span>
+                            <span className="text-xs text-gray-500">({config.minPurchases} purchases | {config.poolPct} of pool)</span>
+                          </div>
+                          <button
+                            onClick={() => {
+                              const addresses = tierMembers.map(m => m.address).join("\n")
+                              navigator.clipboard.writeText(addresses)
+                              setStatus(`${tierName} tier - ${tierMembers.length} addresses copied!`)
+                              setTimeout(() => setStatus(""), 3000)
+                            }}
+                            className={`text-xs ${config.bg} hover:opacity-80 ${config.color} border ${config.border} px-2 py-1 rounded transition-all`}
+                          >
+                            Copy All Addresses
+                          </button>
+                        </div>
+
+                        {/* Header */}
+                        <div className="hidden sm:grid grid-cols-12 gap-2 text-xs text-gray-500 px-2 pb-1 border-b border-gray-700/50 mb-1">
+                          <div className="col-span-1">Rank</div>
+                          <div className="col-span-7">Wallet Address</div>
+                          <div className="col-span-2 text-right">Purchases</div>
+                          <div className="col-span-2 text-right">Est. Share</div>
+                        </div>
+
+                        {tierMembers.map((leader) => {
+                          const globalRank = leaderboardData.indexOf(leader) + 1
+                          const isYou = account && leader.address.toLowerCase() === account.toLowerCase()
+
+                          return (
+                            <div
+                              key={leader.address}
+                              className={`grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-2 rounded-lg p-2 sm:px-2 sm:py-1.5 text-sm ${isYou ? "bg-amber-500/10 border border-amber-500/30" : "hover:bg-white/5"} transition-colors`}
+                            >
+                              <div className="sm:col-span-1 text-gray-400 text-xs flex items-center">
+                                <span className="sm:hidden text-gray-500 mr-1">Rank:</span>
+                                #{globalRank}
+                              </div>
+                              <div className="sm:col-span-7 font-mono text-xs flex items-center gap-1">
+                                <span className="sm:hidden text-gray-500 mr-1 font-sans">Wallet:</span>
+                                <span className={isYou ? "text-amber-200" : "text-gray-200"}>
+                                  {leader.address}
+                                </span>
+                                {isYou && <span className="text-amber-400 text-xs font-sans">(You)</span>}
+                                <button
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(leader.address)
+                                    setStatus("Address copied!")
+                                    setTimeout(() => setStatus(""), 2000)
+                                  }}
+                                  className="text-gray-500 hover:text-gray-300 transition-colors ml-1 flex-shrink-0"
+                                  title="Copy address"
+                                >
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                                  </svg>
+                                </button>
+                              </div>
+                              <div className="sm:col-span-2 text-xs flex items-center sm:justify-end">
+                                <span className="sm:hidden text-gray-500 mr-1">Purchases:</span>
+                                <span className={config.color}>{leader.purchases}</span>
+                              </div>
+                              <div className="sm:col-span-2 text-xs flex items-center sm:justify-end">
+                                <span className="sm:hidden text-gray-500 mr-1">Share:</span>
+                                <span className="text-emerald-300">${leader.share}</span>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )
+                  })}
+
+                  {/* Qualification info */}
+                  <div className="mt-3 text-center text-xs text-gray-500">
+                    Minimum 5 bot purchases required to qualify. Rewards distributed monthly by admin.
                   </div>
                 </div>
               )}
