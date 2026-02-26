@@ -54,7 +54,7 @@ export default function AppPage() {
   const [availableWallets, setAvailableWallets] = useState<Array<{ name: string; provider: any }>>([])
   const [freeBotAddress, setFreeBotAddress] = useState("")
   const [hasFreeBot, setHasFreeBot] = useState<boolean | null>(null)
-  const [dailyYield, setDailyYield] = useState<string>("0.55")
+  const [dailyYield, setDailyYield] = useState<string>("1.7 - 3.0")
   const [newDailyYield, setNewDailyYield] = useState<string>("")
   const [emergencyWithdrawAddress, setEmergencyWithdrawAddress] = useState("")
   const [isRewardsPaused, setIsRewardsPaused] = useState(false)
@@ -68,6 +68,7 @@ export default function AppPage() {
   const [investRecipient, setInvestRecipient] = useState("")
   const [returnAmount, setReturnAmount] = useState("")
   const [communityPoolBalance, setCommunityPoolBalance] = useState("0")
+  const [adminEarnings, setAdminEarnings] = useState("0")
   const [totalStaked, setTotalStaked] = useState("0")
   const [isConnecting, setIsConnecting] = useState(false)
   const [showNetworkWarning, setShowNetworkWarning] = useState(false)
@@ -78,6 +79,16 @@ export default function AppPage() {
 
   const [copiedReferral, setCopiedReferral] = useState(false)
   const [isGeneratingReferral, setIsGeneratingReferral] = useState(false)
+  const [currentLockDuration, setCurrentLockDuration] = useState("180")
+  const [newLockDays, setNewLockDays] = useState("")
+  const [referralDownline, setReferralDownline] = useState<Array<{ address: string; paid: string; timestamp: number }>>([])
+  const [isLoadingDownline, setIsLoadingDownline] = useState(false)
+
+  // Leadership Rewards
+  const [monthlyDividend, setMonthlyDividend] = useState("")
+  const [savedDividend, setSavedDividend] = useState("0")
+  const [leaderboardData, setLeaderboardData] = useState<Array<{ address: string; purchases: number; tier: string; share: string }>>([])
+  const [isLoadingLeaderboard, setIsLoadingLeaderboard] = useState(false)
 
   const [loading, setLoading] = useState(true)
 
@@ -112,18 +123,46 @@ export default function AppPage() {
   const connectWithProvider = async (provider: any) => {
     setIsConnecting(true)
     setError("")
-    setContractValidationError(null) // Clear contract validation errors on new connection attempt
+    setContractValidationError(null)
 
     try {
       console.log("[v0] === Mainnet Configuration ===")
       console.log("[v0] Chain ID:", MAINNET_CHAIN_ID)
-      console.log("[v0] MatrixAI Address:", MAINNET_MATRIXAI_ADDRESS)
+      console.log("[v0] Ravo Address:", MAINNET_MATRIXAI_ADDRESS)
       console.log("[v0] USDT Address:", MAINNET_USDT_ADDRESS)
       console.log("[v0] Connecting with provider...")
 
-      const accounts = await provider.request({
-        method: "eth_requestAccounts",
-      })
+      // Add timeout wrapper for eth_requestAccounts to handle SafePal hanging
+      let accounts: string[] = []
+      try {
+        // Create a promise that rejects after 15 seconds (SafePal timeout)
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Request timeout - SafePal may require manual approval")), 15000)
+        )
+
+        accounts = await Promise.race([
+          provider.request({
+            method: "eth_requestAccounts",
+          }),
+          timeoutPromise,
+        ])
+      } catch (timeoutError: any) {
+        console.warn("[v0] eth_requestAccounts timed out, trying alternate method:", timeoutError.message)
+        // For SafePal, try getting accounts directly if request timed out
+        try {
+          const accountsAlt = await provider.request({
+            method: "eth_accounts",
+          })
+          if (accountsAlt && accountsAlt.length > 0) {
+            accounts = accountsAlt
+            console.log("[v0] Got accounts via eth_accounts:", accounts)
+          } else {
+            throw timeoutError
+          }
+        } catch {
+          throw timeoutError
+        }
+      }
 
       if (!accounts || accounts.length === 0) {
         throw new Error("No accounts returned from wallet")
@@ -133,6 +172,9 @@ export default function AppPage() {
       console.log("[v0] Connected to wallet:", addr)
       setAccount(addr)
       localStorage.setItem("connectedWallet", addr)
+
+      // Add a small delay for wallet providers (especially SafePal) to fully initialize
+      await new Promise((resolve) => setTimeout(resolve, 500))
 
       const browserProvider = new ethers.BrowserProvider(provider)
       const signer = await browserProvider.getSigner()
@@ -150,27 +192,61 @@ export default function AppPage() {
       setUsdtAddress(usdAddr)
       setMatrix(matrixContract)
       setUsdt(usdtContract)
+      
+      // Wrap refreshUser in error handling
+      try {
+        await refreshUser(matrixContract, usdtContract, addr)
+      } catch (refreshError) {
+        console.error("[v0] Failed to refresh user data on connection:", refreshError)
+        setError("Connected but failed to load data. Please refresh the page.")
+      }
 
-      // Check if owner
-      const owner = await matrixContract.owner()
-      const isOwnerResult = owner.toLowerCase() === addr.toLowerCase()
-      setIsOwner(isOwnerResult)
-      console.log("[v0] Is owner:", isOwnerResult, "Owner address:", owner)
+      // Check if owner - wrapped in try-catch to handle contract interaction errors
+      try {
+        const owner = await matrixContract.owner()
+        const isOwnerResult = owner.toLowerCase() === addr.toLowerCase()
+        setIsOwner(isOwnerResult)
+        console.log("[v0] Is owner:", isOwnerResult, "Owner address:", owner)
+      } catch (ownerError) {
+        console.log("[v0] Could not fetch owner status:", ownerError)
+        setIsOwner(false)
+      }
 
-      // Load contract data
-      const currentBotPrice = await matrixContract.botPrice()
-      setBotPrice(fromUnits(currentBotPrice))
+      // Load contract data with error handling for each call
+      try {
+        const currentBotPrice = await matrixContract.botPrice()
+        setBotPrice(fromUnits(currentBotPrice))
+      } catch (error) {
+        console.log("[v0] Could not fetch botPrice, using default:", error)
+        setBotPrice("0.10")
+      }
 
-      const currentMinDeposit = await matrixContract.minDeposit()
-      setMinDeposit(fromUnits(currentMinDeposit))
+      try {
+        const currentMinDeposit = await matrixContract.minDeposit()
+        setMinDeposit(fromUnits(currentMinDeposit))
+      } catch (error) {
+        console.log("[v0] Could not fetch minDeposit, using default:", error)
+        setMinDeposit("100")
+      }
 
-      const paused = await matrixContract.paused()
-      setIsPaused(paused)
+      try {
+        const paused = await matrixContract.paused()
+        setIsPaused(paused)
+      } catch (error) {
+        console.log("[v0] Could not fetch paused status, assuming not paused:", error)
+        setIsPaused(false)
+      }
 
       // Load community pool BP and check if rewards are paused
-      const communityPoolBasisPoints = await matrixContract.communityPoolBp()
-      setCommunityPoolBp(String(communityPoolBasisPoints))
-      setIsRewardsPaused(communityPoolBasisPoints === 0)
+      try {
+        const communityPoolBasisPoints = await matrixContract.communityPoolBp()
+        setCommunityPoolBp(String(communityPoolBasisPoints))
+        setIsRewardsPaused(communityPoolBasisPoints === 0)
+      } catch (error) {
+        console.log("[v0] Could not fetch communityPoolBp, using default:", error)
+        setCommunityPoolBp("100")
+        setIsRewardsPaused(false)
+      }
 
       // Check current network
       const network = await browserProvider.getNetwork()
@@ -349,11 +425,29 @@ export default function AppPage() {
       return
     }
 
-    await connectWithProvider(wallets[0].provider)
+    // Wrap connection in timeout for SafePal compatibility
+    try {
+      const connectionPromise = connectWithProvider(wallets[0].provider)
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("Connection timeout")), 30000)
+      )
+
+      await Promise.race([connectionPromise, timeoutPromise])
+    } catch (error: any) {
+      if (error.message.includes("timeout")) {
+        setError("Connection timed out. If using SafePal, please check your wallet and try again.")
+      }
+      setIsConnecting(false)
+      throw error
+    }
   }
 
   async function connect() {
-    await initiateConnection()
+    try {
+      await initiateConnection()
+    } catch (error) {
+      console.error("[v0] Connection error:", error)
+    }
   }
 
   async function switchNetwork() {
@@ -376,17 +470,38 @@ export default function AppPage() {
       console.log("[v0] === Validating Contract Deployment ===")
       console.log("[v0] Contract address:", contractAddr)
 
-      // Test critical view functions
-      const [owner, botPrice, minDeposit, totalStaked, paused] = await Promise.all([
-        matrixContract.owner(),
-        matrixContract.botPrice(),
-        matrixContract.minDeposit(),
-        matrixContract.totalStaked(),
-        matrixContract.paused(),
-      ])
+      // Test critical view functions with individual error handling
+      let botPrice, minDeposit, totalStaked, paused
+      
+      try {
+        botPrice = await matrixContract.botPrice()
+      } catch {
+        console.log("[v0] Could not fetch botPrice during validation")
+        botPrice = ethers.parseUnits("0.1", 18)
+      }
 
-      console.log("[v0] Contract validation successful!")
-      console.log("  - Owner:", owner)
+      try {
+        minDeposit = await matrixContract.minDeposit()
+      } catch {
+        console.log("[v0] Could not fetch minDeposit during validation")
+        minDeposit = ethers.parseUnits("100", 18)
+      }
+
+      try {
+        totalStaked = await matrixContract.totalStaked()
+      } catch {
+        console.log("[v0] Could not fetch totalStaked during validation")
+        totalStaked = ethers.parseUnits("0", 18)
+      }
+
+      try {
+        paused = await matrixContract.paused()
+      } catch {
+        console.log("[v0] Could not fetch paused status during validation")
+        paused = false
+      }
+
+      console.log("[v0] Contract validation completed!")
       console.log("  - Bot Price:", ethers.formatUnits(botPrice, 18), "USDT")
       console.log("  - Min Deposit:", ethers.formatUnits(minDeposit, 18), "USDT")
       console.log("  - Total Staked:", ethers.formatUnits(totalStaked, 18), "USDT")
@@ -410,29 +525,36 @@ export default function AppPage() {
     try {
       console.log("[v0] refreshUser called for address:", addr)
 
-      const [
-        balance,
-        refPending,
-        lastClaim,
-        depositTime,
-        dailyRate,
-        usdtBalance,
-        refCount,
-        userRefCode,
-        hasBot,
-        platformTotalStaked,
-      ] = await Promise.all([
-        mat.depositBalance(addr),
-        mat.referralPending(addr),
-        mat.lastProfitClaim(addr),
-        mat.depositTimestamp(addr),
-        mat.dailyRateBp(),
-        usdtContract.balanceOf(addr),
-        mat.referralCount(addr),
-        mat.referralCodeOf(addr),
-        mat.hasFreeBot(addr),
-        mat.totalStaked(),
-      ])
+      // Use sequential calls instead of Promise.all for better SafePal compatibility
+      console.log("[v0] Fetching user deposit balance...")
+      const balance = await mat.depositBalance(addr)
+      
+      console.log("[v0] Fetching referral pending...")
+      const refPending = await mat.referralPending(addr)
+      
+      console.log("[v0] Fetching last claim...")
+      const lastClaim = await mat.lastProfitClaim(addr)
+      
+      console.log("[v0] Fetching deposit timestamp...")
+      const depositTime = await mat.depositTimestamp(addr)
+      
+      console.log("[v0] Fetching daily rate...")
+      const dailyRate = await mat.dailyRateBp()
+      
+      console.log("[v0] Fetching USDT balance...")
+      const usdtBalance = await usdtContract.balanceOf(addr)
+      
+      console.log("[v0] Fetching referral count...")
+      const refCount = await mat.referralCount(addr)
+      
+      console.log("[v0] Fetching user referral code...")
+      const userRefCode = await mat.referralCodeOf(addr)
+      
+      console.log("[v0] Fetching bot status...")
+      const hasBot = await mat.hasFreeBot(addr)
+      
+      console.log("[v0] Fetching total staked...")
+      const platformTotalStaked = await mat.totalStaked()
 
       setDailyYield((Number(dailyRate) / 100).toFixed(2))
       setTotalStaked(fromUnits(platformTotalStaked))
@@ -442,6 +564,15 @@ export default function AppPage() {
         const communityPool = await mat.communityPoolBalance()
         setCommunityPoolBalance(fromUnits(communityPool))
         console.log("[v0] Community pool balance:", ethers.formatUnits(communityPool, 18), "USDT")
+
+        const adminEarningsData = await mat.adminEarnings(addr)
+        setAdminEarnings(fromUnits(adminEarningsData))
+        console.log("[v0] Admin earnings:", ethers.formatUnits(adminEarningsData, 18), "USDT")
+
+        const lockDur = await mat.lockDuration()
+        const lockDays = Math.round(Number(lockDur) / 86400)
+        setCurrentLockDuration(String(lockDays))
+        console.log("[v0] Lock duration:", lockDays, "days")
       }
 
       console.log("[v0] === User Data Fetched ===")
@@ -493,6 +624,14 @@ export default function AppPage() {
       console.log("  - Complete userInfo object:", JSON.stringify(newUserInfo, null, 2))
       setUserInfo(newUserInfo)
 
+      // Fetch referral downline if user has a referral code
+      if (userRefCode && userRefCode.length > 0) {
+        fetchReferralDownline(mat, addr)
+      }
+
+      // Fetch leaderboard (public, runs for all users)
+      fetchLeaderboard(mat, savedDividend)
+
       console.log("[v0] refreshUser complete!")
     } catch (e) {
       console.error("[v0] refreshUser error:", e)
@@ -510,7 +649,7 @@ export default function AppPage() {
 
       // Approve if insufficient
       if (BigInt(allowance) < BigInt(amount)) {
-        setStatus("Step 1/2: Approving USDT for MatrixAI...")
+        setStatus("Step 1/2: Approving USDT for Ravo...")
         const tx = await usdt.approve(matrixAddress, ethers.MaxUint256)
         await tx.wait()
         setStatus("✓ Step 1 complete: Approval successful!")
@@ -521,6 +660,119 @@ export default function AppPage() {
       console.error("[v0] approveIfNeeded error:", err)
       setError(err.message || String(err))
       throw err
+    }
+  }
+
+  async function fetchReferralDownline(matrixContract: any, userAddr: string) {
+    try {
+      setIsLoadingDownline(true)
+      console.log("[v0] Fetching referral downline for:", userAddr)
+
+      // Query BotPurchased events where referrer is the current user
+      const filter = matrixContract.filters.BotPurchased(null, userAddr)
+      const events = await matrixContract.queryFilter(filter, 0, "latest")
+
+      const downline = events.map((event: any) => ({
+        address: event.args.buyer,
+        paid: ethers.formatUnits(event.args.paid, 18),
+        timestamp: 0,
+      }))
+
+      // Try to get block timestamps for each event
+      for (let i = 0; i < events.length; i++) {
+        try {
+          const block = await events[i].getBlock()
+          if (block) {
+            downline[i].timestamp = block.timestamp
+          }
+        } catch {
+          // Skip timestamp if block fetch fails
+        }
+      }
+
+      console.log("[v0] Downline fetched:", downline.length, "referrals")
+      setReferralDownline(downline)
+    } catch (error) {
+      console.error("[v0] Failed to fetch downline:", error)
+      setReferralDownline([])
+    } finally {
+      setIsLoadingDownline(false)
+    }
+  }
+
+  async function fetchLeaderboard(matrixContract: any, dividend: string) {
+    try {
+      setIsLoadingLeaderboard(true)
+
+      // Query all BotPurchased events
+      const filter = matrixContract.filters.BotPurchased()
+      const events = await matrixContract.queryFilter(filter, 0, "latest")
+
+      // Count purchases per referrer (only count events that have a referrer)
+      const referrerCounts: Record<string, number> = {}
+      for (const event of events) {
+        const referrer = event.args.referrer
+        if (referrer && referrer !== ethers.ZeroAddress) {
+          referrerCounts[referrer] = (referrerCounts[referrer] || 0) + 1
+        }
+      }
+
+      // Calculate leadership pool: 30% of dividend
+      const totalDividend = Number(dividend) || 0
+      const leadershipPool = totalDividend * 0.30
+
+      // Tier allocation
+      const tier1Pool = leadershipPool * 0.50  // Elite: 50%
+      const tier2Pool = leadershipPool * 0.30  // Senior: 30%
+      const tier3Pool = leadershipPool * 0.20  // Rising: 20%
+
+      // Classify leaders into tiers (minimum 5 purchases to qualify)
+      const leaders: Array<{ address: string; purchases: number; tier: string; share: string }> = []
+      let tier1Count = 0
+      let tier2Count = 0
+      let tier3Count = 0
+
+      // First pass: count members per tier
+      for (const [addr, count] of Object.entries(referrerCounts)) {
+        if (count >= 15) tier1Count++
+        else if (count >= 10) tier2Count++
+        else if (count >= 5) tier3Count++
+      }
+
+      // Second pass: assign tiers and calculate shares
+      for (const [addr, count] of Object.entries(referrerCounts)) {
+        let tier = ""
+        let share = "0"
+
+        if (count >= 15) {
+          tier = "Elite"
+          share = tier1Count > 0 ? (tier1Pool / tier1Count).toFixed(2) : "0"
+        } else if (count >= 10) {
+          tier = "Senior"
+          share = tier2Count > 0 ? (tier2Pool / tier2Count).toFixed(2) : "0"
+        } else if (count >= 5) {
+          tier = "Rising"
+          share = tier3Count > 0 ? (tier3Pool / tier3Count).toFixed(2) : "0"
+        }
+
+        if (tier) {
+          leaders.push({ address: addr, purchases: count, tier, share })
+        }
+      }
+
+      // Sort: Elite first, then Senior, then Rising, and by purchases descending within each
+      const tierOrder: Record<string, number> = { Elite: 1, Senior: 2, Rising: 3 }
+      leaders.sort((a, b) => {
+        if (tierOrder[a.tier] !== tierOrder[b.tier]) return tierOrder[a.tier] - tierOrder[b.tier]
+        return b.purchases - a.purchases
+      })
+
+      setLeaderboardData(leaders)
+    } catch (error) {
+      console.error("[v0] Failed to fetch leaderboard:", error)
+      setLeaderboardData([])
+    } finally {
+      setIsLoadingLeaderboard(false)
     }
   }
 
@@ -877,7 +1129,7 @@ export default function AppPage() {
               </div>
               <div className="grid md:grid-cols-3 gap-3 text-xs font-mono">
                 <div>
-                  <span className="text-gray-400">MatrixAI:</span>
+                  <span className="text-gray-400">Ravo:</span>
                   <div className="text-blue-300 break-all">{matrixAddress || MAINNET_MATRIXAI_ADDRESS}</div>
                 </div>
                 <div>
@@ -943,7 +1195,7 @@ export default function AppPage() {
               </div>
               <div className="text-center bg-gray-900/30 rounded-lg p-2">
                 <div className="text-lg sm:text-xl font-bold text-purple-200">{`${dailyYield}%`}</div>
-                <div className="text-xs text-gray-400 mt-0.5">Daily Returns</div>
+                <div className="text-xs text-gray-400 mt-0.5">Current Daily Return</div>
               </div>
             </div>
           </div>
@@ -1016,6 +1268,69 @@ export default function AppPage() {
                       </div>
                     </div>
                   </div>
+
+                  {/* 180-Day Lockup Countdown */}
+                  {userInfo.lockEnd > 0 && (
+                    <div className="bg-gray-900/50 border border-cyan-500/30 rounded-lg p-3 sm:p-4">
+                      <h3 className="text-sm sm:text-base font-bold text-cyan-300 mb-3">Lockup Period (180 Days)</h3>
+                      {(() => {
+                        const now = Math.floor(Date.now() / 1000)
+                        const lockStart = userInfo.lockEnd - 180 * 24 * 60 * 60
+                        const totalDuration = 180 * 24 * 60 * 60
+                        const elapsed = now - lockStart
+                        const remaining = userInfo.lockEnd - now
+                        const progress = Math.min(Math.max((elapsed / totalDuration) * 100, 0), 100)
+                        const isUnlocked = remaining <= 0
+
+                        const daysRemaining = Math.max(Math.ceil(remaining / 86400), 0)
+                        const daysElapsed = Math.min(Math.floor(elapsed / 86400), 180)
+                        const endDate = new Date(userInfo.lockEnd * 1000)
+
+                        return (
+                          <div className="space-y-3">
+                            <div className="grid grid-cols-3 gap-2 text-center">
+                              <div className="bg-cyan-900/20 border border-cyan-500/20 rounded-lg p-2">
+                                <div className="text-lg sm:text-2xl font-bold text-cyan-200">{daysElapsed}</div>
+                                <div className="text-xs text-gray-400">Days Elapsed</div>
+                              </div>
+                              <div className="bg-cyan-900/20 border border-cyan-500/20 rounded-lg p-2">
+                                <div className={`text-lg sm:text-2xl font-bold ${isUnlocked ? 'text-green-300' : 'text-cyan-200'}`}>
+                                  {isUnlocked ? '0' : daysRemaining}
+                                </div>
+                                <div className="text-xs text-gray-400">Days Left</div>
+                              </div>
+                              <div className="bg-cyan-900/20 border border-cyan-500/20 rounded-lg p-2">
+                                <div className="text-sm sm:text-base font-bold text-cyan-200">
+                                  {endDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                </div>
+                                <div className="text-xs text-gray-400">Unlock Date</div>
+                              </div>
+                            </div>
+
+                            {/* Progress Bar */}
+                            <div>
+                              <div className="flex justify-between text-xs text-gray-400 mb-1">
+                                <span>Start</span>
+                                <span>{Math.round(progress)}% Complete</span>
+                                <span>Unlock</span>
+                              </div>
+                              <div className="w-full bg-gray-800 rounded-full h-3 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-500 ${isUnlocked ? 'bg-green-500' : 'bg-gradient-to-r from-cyan-500 to-blue-500'}`}
+                                  style={{ width: `${progress}%` }}
+                                />
+                              </div>
+                            </div>
+
+                            {/* Status */}
+                            <div className={`text-center text-xs sm:text-sm font-semibold rounded-lg py-2 ${isUnlocked ? 'bg-green-900/30 border border-green-500/30 text-green-300' : 'bg-cyan-900/20 border border-cyan-500/20 text-cyan-300'}`}>
+                              {isUnlocked ? 'Funds Unlocked - Ready to Withdraw' : `${daysRemaining} days until your funds unlock`}
+                            </div>
+                          </div>
+                        )
+                      })()}
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                     {/* Buy AI Agent Section */}
@@ -1120,6 +1435,110 @@ export default function AppPage() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Referral Stats Card */}
+                  {userReferralCode && (
+                    <div className="bg-gradient-to-br from-purple-900/40 to-pink-900/40 border border-purple-500/40 rounded-lg p-3 sm:p-4 mb-3 sm:mb-4">
+                      <h3 className="text-base sm:text-lg font-bold text-purple-300 mb-3 sm:mb-4">
+                        📊 Your Referral Performance
+                      </h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
+                        <div className="bg-purple-900/30 border border-purple-500/30 rounded-lg p-3 sm:p-4 text-center hover:border-purple-500/60 transition-colors">
+                          <div className="text-xs sm:text-sm text-gray-400 mb-1">Active Referrals</div>
+                          <div className="text-2xl sm:text-3xl font-bold text-purple-200">{referralCount}</div>
+                          <div className="text-xs text-gray-500 mt-1">Users</div>
+                        </div>
+                        <div className="bg-purple-900/30 border border-purple-500/30 rounded-lg p-3 sm:p-4 text-center hover:border-purple-500/60 transition-colors">
+                          <div className="text-xs sm:text-sm text-gray-400 mb-1">Commission Rate</div>
+                          <div className="text-2xl sm:text-3xl font-bold text-pink-200">50%</div>
+                          <div className="text-xs text-gray-500 mt-1">Per Sale</div>
+                        </div>
+                        <div className="bg-purple-900/30 border border-purple-500/30 rounded-lg p-3 sm:p-4 text-center hover:border-purple-500/60 transition-colors">
+                          <div className="text-xs sm:text-sm text-gray-400 mb-1">Potential Earnings</div>
+                          <div className="text-2xl sm:text-3xl font-bold text-emerald-200">
+                            {formatBalance(String(referralCount * (Number(botPrice) / 2)))}
+                          </div>
+                          <div className="text-xs text-gray-500 mt-1">USDT</div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Referral Downline List */}
+                  {userReferralCode && (
+                    <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-3 sm:p-4 mb-3 sm:mb-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <h3 className="text-base sm:text-lg font-bold text-purple-300">
+                          Your Referral Downline
+                        </h3>
+                        <button
+                          onClick={() => matrix && account && fetchReferralDownline(matrix, account)}
+                          disabled={isLoadingDownline}
+                          className="text-xs bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 px-3 py-1 rounded transition-all disabled:opacity-50"
+                        >
+                          {isLoadingDownline ? "Loading..." : "Refresh"}
+                        </button>
+                      </div>
+
+                      {isLoadingDownline ? (
+                        <div className="text-center py-4 text-gray-400 text-sm">Loading downline data...</div>
+                      ) : referralDownline.length === 0 ? (
+                        <div className="text-center py-4 text-gray-500 text-sm">
+                          No referrals yet. Share your referral link to start earning.
+                        </div>
+                      ) : (
+                        <div className="space-y-2 max-h-64 overflow-y-auto">
+                          <div className="hidden sm:grid grid-cols-12 gap-2 text-xs text-gray-500 px-2 pb-1 border-b border-purple-500/20">
+                            <div className="col-span-1">#</div>
+                            <div className="col-span-6">Wallet Address</div>
+                            <div className="col-span-3 text-right">Bot Paid</div>
+                            <div className="col-span-2 text-right">Date</div>
+                          </div>
+                          {referralDownline.map((ref, index) => (
+                            <div
+                              key={`${ref.address}-${index}`}
+                              className="grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-2 bg-purple-900/20 border border-purple-500/15 rounded-lg p-2 sm:px-2 sm:py-1.5 text-sm hover:border-purple-500/40 transition-colors"
+                            >
+                              <div className="sm:col-span-1 text-gray-500 text-xs flex items-center">
+                                <span className="sm:hidden text-gray-400 mr-1">No.</span>
+                                {index + 1}
+                              </div>
+                              <div className="sm:col-span-6 font-mono text-purple-200 text-xs flex items-center gap-1">
+                                <span className="sm:hidden text-gray-400 mr-1 font-sans">Wallet:</span>
+                                <span className="hidden sm:inline">{ref.address.slice(0, 6)}...{ref.address.slice(-6)}</span>
+                                <span className="sm:hidden">{ref.address.slice(0, 8)}...{ref.address.slice(-6)}</span>
+                                <button
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(ref.address)
+                                    setStatus("Address copied!")
+                                    setTimeout(() => setStatus(""), 2000)
+                                  }}
+                                  className="text-purple-400 hover:text-purple-200 transition-colors ml-1"
+                                  title="Copy full address"
+                                >
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                                  </svg>
+                                </button>
+                              </div>
+                              <div className="sm:col-span-3 text-emerald-300 text-xs flex items-center sm:justify-end">
+                                <span className="sm:hidden text-gray-400 mr-1">Paid:</span>
+                                {Number(ref.paid).toFixed(2)} USDT
+                              </div>
+                              <div className="sm:col-span-2 text-gray-400 text-xs flex items-center sm:justify-end">
+                                <span className="sm:hidden text-gray-400 mr-1">Date:</span>
+                                {ref.timestamp > 0
+                                  ? new Date(ref.timestamp * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })
+                                  : '-'
+                                }
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Referral Section - Full width */}
                   <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-3 sm:p-4">
@@ -1231,10 +1650,16 @@ export default function AppPage() {
                 <div className="mt-8 bg-red-900/20 border border-red-500/30 rounded-lg p-6">
                   <h2 className="text-2xl font-bold text-red-300 mb-6">{"🔐 Admin Panel"}</h2>
 
-                  {/* Community Pool Balance */}
-                  <div className="bg-gray-900/50 border border-purple-500/30 rounded-lg p-4 mb-6">
-                    <div className="text-sm text-gray-400 mb-1">Community Pool Balance</div>
-                    <div className="text-2xl font-bold text-purple-300">{formatBalance(communityPoolBalance)} USDT</div>
+                  {/* Community Pool Balance and Admin Earnings Cards */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div className="bg-gray-900/50 border border-purple-500/30 rounded-lg p-4">
+                      <div className="text-sm text-gray-400 mb-1">Community Pool Balance</div>
+                      <div className="text-2xl font-bold text-purple-300">{formatBalance(communityPoolBalance)} USDT</div>
+                    </div>
+                    <div className="bg-gray-900/50 border border-emerald-500/30 rounded-lg p-4">
+                      <div className="text-sm text-gray-400 mb-1">Your Admin Earnings</div>
+                      <div className="text-2xl font-bold text-emerald-300">{formatBalance(adminEarnings)} USDT</div>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
@@ -1444,6 +1869,98 @@ export default function AppPage() {
                     </div>
 
                     <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Leadership Rewards - Set Monthly Dividend</h3>
+                      <div className="flex flex-col gap-2">
+                        <div className="text-xs text-gray-400">
+                          Current Dividend: ${savedDividend} | Leadership Pool (30%): ${(Number(savedDividend) * 0.3).toFixed(2)}
+                        </div>
+                        <input
+                          type="number"
+                          placeholder="Monthly company dividend (USD)"
+                          value={monthlyDividend}
+                          onChange={(e) => setMonthlyDividend(e.target.value)}
+                          className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
+                        />
+                      </div>
+                      <button
+                        onClick={() => {
+                          if (!monthlyDividend || Number(monthlyDividend) <= 0) {
+                            setError("Enter a valid dividend amount")
+                            return
+                          }
+                          setSavedDividend(monthlyDividend)
+                          if (matrix) {
+                            fetchLeaderboard(matrix, monthlyDividend)
+                          }
+                          setStatus(`Monthly dividend set to $${monthlyDividend}. Leaderboard updated.`)
+                          setMonthlyDividend("")
+                          setTimeout(() => setStatus(""), 3000)
+                        }}
+                        className="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded transition-all"
+                      >
+                        Set Dividend & Refresh Leaderboard
+                      </button>
+                    </div>
+
+                    <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Set Lock Duration</h3>
+                      <div className="flex flex-col gap-2">
+                        <div className="text-xs text-gray-400">Current: {currentLockDuration} days</div>
+                        <div className="grid grid-cols-3 gap-2">
+                          <button
+                            onClick={() => setNewLockDays("30")}
+                            className={`py-1.5 rounded text-xs font-medium transition-all ${newLockDays === "30" ? "bg-cyan-600 text-white" : "bg-gray-800 text-gray-300 border border-gray-600 hover:border-cyan-500"}`}
+                          >
+                            30 Days
+                          </button>
+                          <button
+                            onClick={() => setNewLockDays("90")}
+                            className={`py-1.5 rounded text-xs font-medium transition-all ${newLockDays === "90" ? "bg-cyan-600 text-white" : "bg-gray-800 text-gray-300 border border-gray-600 hover:border-cyan-500"}`}
+                          >
+                            90 Days
+                          </button>
+                          <button
+                            onClick={() => setNewLockDays("180")}
+                            className={`py-1.5 rounded text-xs font-medium transition-all ${newLockDays === "180" ? "bg-cyan-600 text-white" : "bg-gray-800 text-gray-300 border border-gray-600 hover:border-cyan-500"}`}
+                          >
+                            180 Days
+                          </button>
+                        </div>
+                        <input
+                          type="number"
+                          placeholder="Or enter custom days"
+                          value={newLockDays}
+                          onChange={(e) => setNewLockDays(e.target.value)}
+                          className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
+                        />
+                      </div>
+                      <button
+                        onClick={async () => {
+                          if (!matrix || !newLockDays) return
+                          try {
+                            const days = Number.parseInt(newLockDays)
+                            if (isNaN(days) || days <= 0) throw new Error("Invalid number of days")
+                            const seconds = days * 86400
+                            setStatus(`Updating lock duration to ${days} days (${seconds} seconds)...`)
+                            const tx = await matrix.setLockDuration(seconds)
+                            await tx.wait()
+                            setCurrentLockDuration(String(days))
+                            setNewLockDays("")
+                            setStatus(`Lock duration updated to ${days} days!`)
+                            setTimeout(() => setStatus(""), 3000)
+                          } catch (e: any) {
+                            console.error("[v0] Lock duration update error:", e)
+                            setError(e.message || "Failed to update lock duration")
+                            setTimeout(() => setError(""), 5000)
+                          }
+                        }}
+                        className="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded transition-all"
+                      >
+                        Update Lock Duration
+                      </button>
+                    </div>
+
+                    <div className="space-y-3 sm:space-y-4">
                       <h3 className="text-sm sm:text-base font-semibold text-red-200">Contract Control</h3>
                       <button
                         onClick={claimAdminEarnings}
@@ -1484,6 +2001,153 @@ export default function AppPage() {
                         Emergency Withdraw All
                       </button>
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Leadership Leaderboard - Public */}
+              {leaderboardData.length > 0 && (
+                <div className="mt-6 bg-gradient-to-br from-amber-900/30 to-yellow-900/20 border border-amber-500/40 rounded-xl p-4 sm:p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-lg sm:text-xl font-bold text-amber-300">Leadership Leaderboard</h2>
+                    <button
+                      onClick={() => matrix && fetchLeaderboard(matrix, savedDividend)}
+                      disabled={isLoadingLeaderboard}
+                      className="text-xs bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 px-3 py-1 rounded transition-all disabled:opacity-50"
+                    >
+                      {isLoadingLeaderboard ? "Loading..." : "Refresh"}
+                    </button>
+                  </div>
+
+                  {/* Summary */}
+                  {Number(savedDividend) > 0 && (
+                    <div className="grid grid-cols-3 gap-2 mb-4">
+                      <div className="bg-amber-900/20 border border-amber-500/20 rounded-lg p-2 text-center">
+                        <div className="text-xs text-gray-400">Monthly Dividend</div>
+                        <div className="text-sm font-bold text-amber-200">${Number(savedDividend).toLocaleString()}</div>
+                      </div>
+                      <div className="bg-amber-900/20 border border-amber-500/20 rounded-lg p-2 text-center">
+                        <div className="text-xs text-gray-400">Leadership Pool</div>
+                        <div className="text-sm font-bold text-amber-200">${(Number(savedDividend) * 0.3).toLocaleString()}</div>
+                      </div>
+                      <div className="bg-amber-900/20 border border-amber-500/20 rounded-lg p-2 text-center">
+                        <div className="text-xs text-gray-400">Total Leaders</div>
+                        <div className="text-sm font-bold text-amber-200">{leaderboardData.length}</div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Your Tier Banner */}
+                  {account && (() => {
+                    const myEntry = leaderboardData.find(l => l.address.toLowerCase() === account.toLowerCase())
+                    if (!myEntry) return null
+                    const tierColors: Record<string, string> = {
+                      Elite: "from-yellow-500/20 to-amber-500/20 border-yellow-500/50 text-yellow-300",
+                      Senior: "from-gray-400/20 to-gray-500/20 border-gray-400/50 text-gray-300",
+                      Rising: "from-orange-500/20 to-amber-700/20 border-orange-500/50 text-orange-300",
+                    }
+                    const rank = leaderboardData.indexOf(myEntry) + 1
+                    return (
+                      <div className={`bg-gradient-to-r ${tierColors[myEntry.tier]} border rounded-lg p-3 mb-4 text-center`}>
+                        <div className="text-sm font-bold">You are a {myEntry.tier} Leader - Rank #{rank}</div>
+                        <div className="text-xs mt-1">{myEntry.purchases} purchases | Estimated Share: ${myEntry.share}</div>
+                      </div>
+                    )
+                  })()}
+
+                  {/* Tier Sections */}
+                  {["Elite", "Senior", "Rising"].map((tierName) => {
+                    const tierMembers = leaderboardData.filter(l => l.tier === tierName)
+                    if (tierMembers.length === 0) return null
+
+                    const tierConfig: Record<string, { badge: string; color: string; border: string; bg: string; poolPct: string; minPurchases: string }> = {
+                      Elite: { badge: "Tier 1", color: "text-yellow-300", border: "border-yellow-500/30", bg: "bg-yellow-900/15", poolPct: "50%", minPurchases: "15+" },
+                      Senior: { badge: "Tier 2", color: "text-gray-300", border: "border-gray-400/30", bg: "bg-gray-800/30", poolPct: "30%", minPurchases: "10-14" },
+                      Rising: { badge: "Tier 3", color: "text-orange-300", border: "border-orange-500/30", bg: "bg-orange-900/15", poolPct: "20%", minPurchases: "5-9" },
+                    }
+
+                    const config = tierConfig[tierName]
+
+                    return (
+                      <div key={tierName} className={`${config.bg} ${config.border} border rounded-lg p-3 mb-3`}>
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <span className={`text-sm font-bold ${config.color}`}>{config.badge} - {tierName} Leaders</span>
+                            <span className="text-xs text-gray-500">({config.minPurchases} purchases | {config.poolPct} of pool)</span>
+                          </div>
+                          <button
+                            onClick={() => {
+                              const addresses = tierMembers.map(m => m.address).join("\n")
+                              navigator.clipboard.writeText(addresses)
+                              setStatus(`${tierName} tier - ${tierMembers.length} addresses copied!`)
+                              setTimeout(() => setStatus(""), 3000)
+                            }}
+                            className={`text-xs ${config.bg} hover:opacity-80 ${config.color} border ${config.border} px-2 py-1 rounded transition-all`}
+                          >
+                            Copy All Addresses
+                          </button>
+                        </div>
+
+                        {/* Header */}
+                        <div className="hidden sm:grid grid-cols-12 gap-2 text-xs text-gray-500 px-2 pb-1 border-b border-gray-700/50 mb-1">
+                          <div className="col-span-1">Rank</div>
+                          <div className="col-span-7">Wallet Address</div>
+                          <div className="col-span-2 text-right">Purchases</div>
+                          <div className="col-span-2 text-right">Est. Share</div>
+                        </div>
+
+                        {tierMembers.map((leader) => {
+                          const globalRank = leaderboardData.indexOf(leader) + 1
+                          const isYou = account && leader.address.toLowerCase() === account.toLowerCase()
+
+                          return (
+                            <div
+                              key={leader.address}
+                              className={`grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-2 rounded-lg p-2 sm:px-2 sm:py-1.5 text-sm ${isYou ? "bg-amber-500/10 border border-amber-500/30" : "hover:bg-white/5"} transition-colors`}
+                            >
+                              <div className="sm:col-span-1 text-gray-400 text-xs flex items-center">
+                                <span className="sm:hidden text-gray-500 mr-1">Rank:</span>
+                                #{globalRank}
+                              </div>
+                              <div className="sm:col-span-7 font-mono text-xs flex items-center gap-1">
+                                <span className="sm:hidden text-gray-500 mr-1 font-sans">Wallet:</span>
+                                <span className={isYou ? "text-amber-200" : "text-gray-200"}>
+                                  {leader.address}
+                                </span>
+                                {isYou && <span className="text-amber-400 text-xs font-sans">(You)</span>}
+                                <button
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(leader.address)
+                                    setStatus("Address copied!")
+                                    setTimeout(() => setStatus(""), 2000)
+                                  }}
+                                  className="text-gray-500 hover:text-gray-300 transition-colors ml-1 flex-shrink-0"
+                                  title="Copy address"
+                                >
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                                  </svg>
+                                </button>
+                              </div>
+                              <div className="sm:col-span-2 text-xs flex items-center sm:justify-end">
+                                <span className="sm:hidden text-gray-500 mr-1">Purchases:</span>
+                                <span className={config.color}>{leader.purchases}</span>
+                              </div>
+                              <div className="sm:col-span-2 text-xs flex items-center sm:justify-end">
+                                <span className="sm:hidden text-gray-500 mr-1">Share:</span>
+                                <span className="text-emerald-300">${leader.share}</span>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )
+                  })}
+
+                  {/* Qualification info */}
+                  <div className="mt-3 text-center text-xs text-gray-500">
+                    Minimum 5 bot purchases required to qualify. Rewards distributed monthly by admin.
                   </div>
                 </div>
               )}

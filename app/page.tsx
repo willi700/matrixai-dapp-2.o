@@ -80,7 +80,7 @@ export default function Home() {
               </div>
 
               <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-7xl font-bold text-balance leading-tight mb-4 sm:mb-6">
-                <span className="text-primary drop-shadow-2xl">MatrixAI</span>
+                <span className="text-primary drop-shadow-2xl">Ravo</span>
                 <br />
                 <span className="text-xl sm:text-2xl md:text-3xl lg:text-5xl text-foreground/90 font-light">
                   Autonomous Staking and Money Market
@@ -91,6 +91,28 @@ export default function Home() {
                 Stake BEP-20 USDT, let AI backed strategies and real-world money market allocations work for you. Earn
                 daily yields, enjoy transparent on chain accounting, and participate in community rewards.
               </p>
+
+              <div className="mt-6 sm:mt-8 lg:mt-10 flex flex-col items-center justify-center gap-4">
+                <div className="glass-card px-4 sm:px-8 py-3 sm:py-4 rounded-lg backdrop-blur-md bg-primary/10 border border-primary/40">
+                  <p className="text-xs sm:text-sm text-muted-foreground mb-2">Potential Daily Returns</p>
+                  <div className="flex gap-2 sm:gap-4 justify-center flex-wrap">
+                    <div className="text-center">
+                      <div className="text-lg sm:text-2xl font-bold text-primary">1.7%</div>
+                      <div className="text-xs text-muted-foreground">Phase 1</div>
+                    </div>
+                    <div className="text-xl text-primary/50">→</div>
+                    <div className="text-center">
+                      <div className="text-lg sm:text-2xl font-bold text-primary">2.2%</div>
+                      <div className="text-xs text-muted-foreground">Phase 2</div>
+                    </div>
+                    <div className="text-xl text-primary/50">→</div>
+                    <div className="text-center">
+                      <div className="text-lg sm:text-2xl font-bold text-primary">3.0%</div>
+                      <div className="text-xs text-muted-foreground">Phase 3</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
 
               <div className="mt-6 sm:mt-8 lg:mt-10 flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-stretch sm:items-center px-4 sm:px-0">
                 <Link
@@ -133,7 +155,7 @@ export default function Home() {
               <div className="max-w-4xl mx-auto">
                 <div className="text-center mb-8 sm:mb-12">
                   <h2 className="text-2xl sm:text-3xl lg:text-5xl font-bold text-primary mb-3 sm:mb-4">
-                    How MatrixAI Works
+                    How Ravo Works
                   </h2>
                   <p className="text-sm sm:text-base lg:text-lg text-muted-foreground">
                     Four simple steps to autonomous AI-powered staking
@@ -227,7 +249,7 @@ export default function Home() {
                   <div className="glass-card p-4 sm:p-6 lg:p-8 rounded-xl backdrop-blur-md bg-black/40 border-primary/20">
                     <p className="text-sm sm:text-base lg:text-lg text-foreground/90 leading-relaxed mb-4 sm:mb-6">
                       Money market funds provide short-term liquidity and earn yield by lending to institutions and
-                      using high-quality duration instruments. MatrixAI collaborates with vetted investment operators to
+                      using high-quality duration instruments. Ravo collaborates with vetted investment operators to
                       deploy portions of pooled capital into low-risk money market products, improving yield stability
                       and enabling daily profit distributions to our community.
                     </p>
@@ -258,7 +280,7 @@ export default function Home() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
             <div className="flex flex-col md:flex-row justify-between items-center gap-3 sm:gap-4">
               <div className="text-xs sm:text-sm text-muted-foreground text-center md:text-left">
-                © {new Date().getFullYear()} MatrixAI. All rights reserved.
+                © {new Date().getFullYear()} Ravo. All rights reserved.
               </div>
               <div className="flex items-center gap-4 sm:gap-6 text-xs sm:text-sm text-muted-foreground">
                 <a href="#" className="hover:text-primary transition-colors">

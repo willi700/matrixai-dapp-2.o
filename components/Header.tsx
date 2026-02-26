@@ -43,9 +43,9 @@ export default function Header({ account, connect, disconnect }: HeaderProps) {
               <line x1="40" y1="65" x2="60" y2="65" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
             </svg>
 
-            {/* MATRIXAI Text */}
+            {/* RAVO Text */}
             <h1 className="text-3xl font-extrabold tracking-wide text-emerald-400 group-hover:text-emerald-300 transition-colors">
-              MATRIXAI
+              RAVO
             </h1>
           </Link>
 
