@@ -565,7 +565,7 @@ export default function AppPage() {
         setCommunityPoolBalance(fromUnits(communityPool))
         console.log("[v0] Community pool balance:", ethers.formatUnits(communityPool, 18), "USDT")
 
-        const adminEarningsData = await mat.adminEarnings(addr)
+        const adminEarningsData = await mat.adminEarnings()
         setAdminEarnings(fromUnits(adminEarningsData))
         console.log("[v0] Admin earnings:", ethers.formatUnits(adminEarningsData, 18), "USDT")
 

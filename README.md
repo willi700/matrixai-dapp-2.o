@@ -14,9 +14,9 @@ A Next.js decentralized application for autonomous staking with money market int
 ## Setup
 
 1. **Install dependencies:**
-   ```bash
+   \`\`\`bash
    npm install
-   ```
+   \`\`\`
 
 2. **Configure environment variables:**
    - Copy `.env.local` and update with your contract addresses
