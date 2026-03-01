@@ -550,8 +550,18 @@ export default function AppPage() {
       console.log("[v0] Fetching user referral code...")
       const userRefCode = await mat.referralCodeOf(addr)
       
-      console.log("[v0] Fetching bot status...")
-      const hasBot = await mat.hasFreeBot(addr)
+      console.log("[v0] Fetching bot status for address:", addr)
+      let hasBot = false
+      try {
+        const hasBotResult = await mat.hasFreeBot(addr)
+        console.log("[v0] hasFreeBot raw result:", hasBotResult)
+        console.log("[v0] hasFreeBot type:", typeof hasBotResult)
+        hasBot = Boolean(hasBotResult)
+        console.log("[v0] hasFreeBot converted to boolean:", hasBot)
+      } catch (botError) {
+        console.error("[v0] Error fetching hasFreeBot:", botError)
+        hasBot = false
+      }
       
       console.log("[v0] Fetching total staked...")
       const platformTotalStaked = await mat.totalStaked()
@@ -588,6 +598,7 @@ export default function AppPage() {
       setWalletBalance(fromUnits(usdtBalance))
       setReferralCount(Number(refCount))
       setUserReferralCode(userRefCode)
+      setHasFreeBot(Boolean(hasBot))
 
       const principal = BigInt(balance)
       const lastClaimNum = Number(lastClaim)
