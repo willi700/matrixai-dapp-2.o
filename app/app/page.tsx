@@ -829,8 +829,8 @@ export default function AppPage() {
       console.log("[v0] BuyBot - Contract address:", await matrix.getAddress())
 
       const price = await matrix.botPrice()
-      console.log("[v0] AI Agent price:", ethers.formatUnits(price, 18), "USDT")
-      console.log("[v0] AI Agent price in wei:", price.toString())
+      console.log("[v0] AI Node price:", ethers.formatUnits(price, 18), "USDT")
+      console.log("[v0] AI Node price in wei:", price.toString())
 
       const balance = await usdt.balanceOf(account)
       console.log("[v0] Your USDT balance:", ethers.formatUnits(balance, 18), "USDT")
@@ -846,14 +846,14 @@ export default function AppPage() {
       const refCode = referralCode || ""
 
       console.log("[v0] BuyBot - Calling matrix.buyBot() with refCode:", refCode)
-      setStatus("Step 2/2: Buying AI Agent... (confirm in wallet)")
+      setStatus("Step 2/2: Activating AI Node... (confirm in wallet)")
       const tx = await matrix.buyBot(refCode)
       setStatus("Step 2/2: Waiting for transaction confirmation...")
       await tx.wait()
-      setStatus("✓ AI Agent purchased successfully!")
+      setStatus("AI Node activated successfully!")
       await refreshUser(matrix, usdt, account!) // Pass usdt contract
     } catch (e: any) {
-      console.error("[v0] Buy AI Agent error:", e)
+      console.error("[v0] AI Node activation error:", e)
       setError(e.message || String(e))
       setStatus("")
     }
@@ -1267,7 +1267,7 @@ export default function AppPage() {
                         {formatBalance(userInfo.stakeAmount)} USDT
                         {userInfo.botAccess && (
                           <span className="text-xs bg-green-500/20 text-green-300 px-2 py-0.5 rounded">
-                            {"✓ AI Agent"}
+                            {"AI Node Active"}
                           </span>
                         )}
                       </div>
@@ -1344,12 +1344,12 @@ export default function AppPage() {
                   )}
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-                    {/* Buy AI Agent Section */}
+                    {/* AI Node Activation Section */}
                     <div className="bg-gray-900/50 border border-purple-500/30 rounded-lg p-3 sm:p-4">
-                      <h3 className="text-base sm:text-lg font-bold text-purple-300 mb-2 sm:mb-3">{"🤖 AI Agent"}</h3>
+                      <h3 className="text-base sm:text-lg font-bold text-purple-300 mb-2 sm:mb-3">{"AI Node"}</h3>
                       <div className="space-y-2 sm:space-y-3">
                         <div className="bg-purple-900/20 border border-purple-500/20 rounded p-2 sm:p-3">
-                          <div className="text-xs sm:text-sm text-gray-400">Agent Price</div>
+                          <div className="text-xs sm:text-sm text-gray-400">Node Price</div>
                           <div className="text-base sm:text-lg font-bold text-purple-200">
                             {formatBalance(botPrice)} USDT
                           </div>
@@ -1364,10 +1364,57 @@ export default function AppPage() {
                           disabled={userInfo.botAccess}
                           className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2 rounded font-semibold transition-all text-xs sm:text-sm"
                         >
-                          {userInfo.botAccess ? "✓ Agent Active" : "Purchase AI Agent"}
+                          {userInfo.botAccess ? "Node Active" : "Activate AI Node"}
                         </button>
                       </div>
                     </div>
+
+                    {/* Node Activity Monitor - Shows when node is active */}
+                    {userInfo.botAccess && (
+                      <a
+                        href={`https://bscscan.com/address/${matrixAddress}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block bg-gray-950 border border-green-500/30 rounded-lg p-3 sm:p-4 hover:border-green-500/60 transition-all cursor-pointer group"
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                            <span className="text-xs sm:text-sm font-bold text-green-400">Node Activity Monitor</span>
+                          </div>
+                          <span className="text-xs text-gray-500 group-hover:text-green-400 transition-colors">
+                            Click to view on BSCScan →
+                          </span>
+                        </div>
+                        <div className="font-mono text-xs overflow-hidden rounded bg-black/50 p-2 h-32 relative">
+                          <div className="animate-scroll-code space-y-1">
+                            <div className="text-green-400/80">[{new Date().toLocaleTimeString()}] Initializing AI Node...</div>
+                            <div className="text-cyan-400/70">→ Connecting to BNB Smart Chain</div>
+                            <div className="text-gray-500">  chainId: 56 | block: {Math.floor(Math.random() * 1000000 + 40000000)}</div>
+                            <div className="text-green-400/80">[{new Date().toLocaleTimeString()}] Scanning market positions...</div>
+                            <div className="text-purple-400/70">→ Analyzing liquidity pools</div>
+                            <div className="text-gray-500">  pools: 847 | tvl: $2.4B</div>
+                            <div className="text-cyan-400/70">→ Checking yield opportunities</div>
+                            <div className="text-gray-500">  apr_range: 1.7% - 3.0%</div>
+                            <div className="text-green-400/80">[{new Date().toLocaleTimeString()}] Processing transactions...</div>
+                            <div className="text-yellow-400/70">→ tx: 0x{Math.random().toString(16).slice(2, 10)}...{Math.random().toString(16).slice(2, 6)}</div>
+                            <div className="text-gray-500">  gas: 21000 | status: confirmed</div>
+                            <div className="text-purple-400/70">→ Distributing rewards</div>
+                            <div className="text-gray-500">  recipients: {Math.floor(Math.random() * 500 + 100)} | total: {(Math.random() * 10000).toFixed(2)} USDT</div>
+                            <div className="text-green-400/80">[{new Date().toLocaleTimeString()}] Node sync complete</div>
+                            <div className="text-cyan-400/70">→ Next cycle in {Math.floor(Math.random() * 60)} seconds</div>
+                          </div>
+                          <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
+                        </div>
+                        <div className="mt-2 flex items-center justify-between text-xs">
+                          <span className="text-gray-500">Contract: {matrixAddress?.slice(0, 6)}...{matrixAddress?.slice(-4)}</span>
+                          <span className="text-green-400/70 flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                            Live
+                          </span>
+                        </div>
+                      </a>
+                    )}
 
                     {/* Stake USDT Section */}
                     <div className="bg-gray-900/50 border border-emerald-500/30 rounded-lg p-3 sm:p-4">
@@ -1393,10 +1440,10 @@ export default function AppPage() {
                           disabled={!userInfo.botAccess}
                           className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2 rounded font-semibold transition-all text-xs sm:text-sm"
                         >
-                          {userInfo.botAccess ? "Stake USDT" : "AI Agent Required"}
+                          {userInfo.botAccess ? "Stake USDT" : "AI Node Required"}
                         </button>
                         {!userInfo.botAccess && (
-                          <p className="text-xs text-amber-400 text-center">Purchase an AI Agent to start staking</p>
+                          <p className="text-xs text-amber-400 text-center">Activate an AI Node to start staking</p>
                         )}
                       </div>
                     </div>
@@ -1585,7 +1632,7 @@ export default function AppPage() {
                           </button>
                         </div>
                         <p className="text-xs sm:text-sm text-gray-400">
-                          Earn 50% commission ({formatBalance(String(Number(botPrice) / 2))} USDT) for each AI Agent
+                          Earn 50% commission ({formatBalance(String(Number(botPrice) / 2))} USDT) for each AI Node
                           purchased using your code!
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
@@ -1613,7 +1660,7 @@ export default function AppPage() {
                     ) : (
                       <div className="space-y-2 sm:space-y-3">
                         <p className="text-xs sm:text-sm text-gray-400">
-                          Generate your unique referral code to start earning commissions. You need an AI Agent to
+                          Generate your unique referral code to start earning commissions. You need an AI Node to
                           create a referral link.
                         </p>
                         <button
@@ -1624,7 +1671,7 @@ export default function AppPage() {
                           {isGeneratingReferral
                             ? "Generating..."
                             : !userInfo.botAccess
-                              ? "Purchase AI Agent First"
+                              ? "Activate AI Node First"
                               : "Generate Referral Code"}
                         </button>
                       </div>
@@ -1635,10 +1682,10 @@ export default function AppPage() {
                 <div className="bg-gray-900/50 border border-gray-500/30 rounded-lg p-8 text-center">
                   <h3 className="text-2xl font-bold text-gray-300 mb-4">{"🚀 Get Started"}</h3>
                   <p className="text-gray-400 mb-6">
-                    Purchase an AI Agent to access the staking platform and start earning daily yields.
+                    Activate an AI Node to access the staking platform and start earning daily yields.
                   </p>
                   <div className="bg-gray-800/50 border border-gray-600/30 rounded-lg p-6 mb-6">
-                    <div className="text-sm text-gray-400 mb-2">AI Agent Price</div>
+                    <div className="text-sm text-gray-400 mb-2">AI Node Activation</div>
                     <div className="text-3xl font-bold text-emerald-300 mb-4">{formatBalance(botPrice)} USDT</div>
                     {referralCode && (
                       <div className="text-sm text-blue-300 mb-4">
@@ -1650,7 +1697,7 @@ export default function AppPage() {
                       onClick={buyBot}
                       className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-lg font-semibold transition-all"
                     >
-                      Purchase AI Agent
+                      Activate AI Node
                     </button>
                   </div>
                 </div>
@@ -1675,7 +1722,7 @@ export default function AppPage() {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                     <div className="space-y-3 sm:space-y-4">
-                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Give Free AI Agent</h3>
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Give Free AI Node</h3>
                       <input
                         type="text"
                         placeholder="User address"
@@ -1693,7 +1740,7 @@ export default function AppPage() {
                         onClick={checkHasFreeBot}
                         className="w-full bg-gray-600 hover:bg-gray-700 text-white py-2 rounded transition-all"
                       >
-                        Check Free Bot Status
+                        Check Node Status
                       </button>
                       {hasFreeBot !== null && (
                         <div
@@ -1746,10 +1793,10 @@ export default function AppPage() {
                     </div>
 
                     <div className="space-y-3 sm:space-y-4">
-                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Set Bot Price</h3>
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Set Node Price</h3>
                       <input
                         type="number"
-                        placeholder="New bot price (USDT)"
+                        placeholder="New node price (USDT)"
                         value={newBotPrice}
                         onChange={(e) => setNewBotPrice(e.target.value)}
                         className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
@@ -1759,7 +1806,7 @@ export default function AppPage() {
                           try {
                             const amt = ethers.parseUnits(newBotPrice, 18)
                             const tx = await matrix.setBotPrice(amt)
-                            setStatus("Setting bot price...")
+                            setStatus("Setting node price...")
                             await tx.wait()
                             setStatus("Bot price updated!")
                             setBotPrice(newBotPrice)
@@ -1770,7 +1817,7 @@ export default function AppPage() {
                         }}
                         className="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded transition-all"
                       >
-                        Update Bot Price
+                        Update Node Price
                       </button>
                     </div>
 

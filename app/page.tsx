@@ -88,8 +88,7 @@ export default function Home() {
               </h1>
 
               <p className="mt-4 sm:mt-6 text-sm sm:text-base lg:text-xl text-foreground/80 max-w-3xl mx-auto text-pretty leading-relaxed drop-shadow-lg">
-                Stake BEP-20 USDT, let AI backed strategies and real-world money market allocations work for you. Earn
-                daily yields, enjoy transparent on chain accounting, and participate in community rewards.
+                Ravo is an AI-powered market positioning network built on BNB Smart Chain. Activate your AI Node, deposit USDT, and let automated strategies work for you with full blockchain transparency.
               </p>
 
               <div className="mt-6 sm:mt-8 lg:mt-10 flex flex-col items-center justify-center gap-4">
@@ -170,10 +169,10 @@ export default function Home() {
                       </div>
                       <div>
                         <h3 className="text-base sm:text-lg font-semibold text-foreground mb-1 sm:mb-2">
-                          Buy AI Agent Access
+                          Activate AI Node
                         </h3>
                         <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                          Users buy AI agent access and deposit USDT into the protocol.
+                          Participants activate a Ravo AI Node for 47 USDT and deposit funds into the protocol.
                         </p>
                       </div>
                     </div>
@@ -186,10 +185,10 @@ export default function Home() {
                       </div>
                       <div>
                         <h3 className="text-base sm:text-lg font-semibold text-foreground mb-1 sm:mb-2">
-                          AI Pools & Invests
+                          AI Positioning Engine
                         </h3>
                         <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                          AI agent pools funds and invests into trusted money market strategies managed off-chain.
+                          Ravo's AI studies blockchain activity, liquidity flow, and market opportunities to position capital automatically.
                         </p>
                       </div>
                     </div>
@@ -202,10 +201,10 @@ export default function Home() {
                       </div>
                       <div>
                         <h3 className="text-base sm:text-lg font-semibold text-foreground mb-1 sm:mb-2">
-                          Daily Profit Distribution
+                          Automated Distribution
                         </h3>
                         <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                          Profits returned to the contract are distributed daily to stakers via on-chain accounting.
+                          No manual trading, no human interference. The smart contract handles distribution automatically with 50% referral rewards.
                         </p>
                       </div>
                     </div>
@@ -218,10 +217,10 @@ export default function Home() {
                       </div>
                       <div>
                         <h3 className="text-base sm:text-lg font-semibold text-foreground mb-1 sm:mb-2">
-                          Claim Rewards
+                          Blockchain Transparency
                         </h3>
                         <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                          Referral rewards and community pool are claimable on-chain.
+                          Every transaction and reward can be verified on BSCScan. Claim your rewards directly on-chain.
                         </p>
                       </div>
                     </div>
@@ -255,8 +254,7 @@ export default function Home() {
                     </p>
                     <div className="p-3 sm:p-4 rounded-xl bg-primary/10 border border-primary/30">
                       <p className="text-xs sm:text-sm text-foreground/80 leading-relaxed">
-                        <span className="font-semibold text-primary">Note:</span> All external investments are managed
-                        by the AI agent. Always verify returned funds on-chain via contract events and balance checks.
+                        <span className="font-semibold text-primary">The Vision:</span> Ravo plans to expand into AI-driven market analytics, DeFi liquidity positioning, automated Web3 tools, and a global decentralized AI network. Early users are positioning themselves before mass adoption.
                       </p>
                     </div>
                   </div>
