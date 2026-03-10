@@ -235,3 +235,21 @@ body {
     transform: translateY(50%);
   }
 }
+
+/* Node Activity Monitor scrolling code animation */
+@keyframes scrollCode {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-50%);
+  }
+}
+
+.animate-scroll-code {
+  animation: scrollCode 8s linear infinite;
+}
+
+.animate-scroll-code:hover {
+  animation-play-state: paused;
+}

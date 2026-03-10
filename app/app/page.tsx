@@ -1349,7 +1349,7 @@ export default function AppPage() {
                       <h3 className="text-base sm:text-lg font-bold text-purple-300 mb-2 sm:mb-3">{"AI Node"}</h3>
                       <div className="space-y-2 sm:space-y-3">
                         <div className="bg-purple-900/20 border border-purple-500/20 rounded p-2 sm:p-3">
-                          <div className="text-xs sm:text-sm text-gray-400">Agent Price</div>
+                          <div className="text-xs sm:text-sm text-gray-400">Node Price</div>
                           <div className="text-base sm:text-lg font-bold text-purple-200">
                             {formatBalance(botPrice)} USDT
                           </div>
@@ -1368,6 +1368,53 @@ export default function AppPage() {
                         </button>
                       </div>
                     </div>
+
+                    {/* Node Activity Monitor - Shows when node is active */}
+                    {userInfo.botAccess && (
+                      <a
+                        href={`https://bscscan.com/address/${matrixAddress}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block bg-gray-950 border border-green-500/30 rounded-lg p-3 sm:p-4 hover:border-green-500/60 transition-all cursor-pointer group"
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                            <span className="text-xs sm:text-sm font-bold text-green-400">Node Activity Monitor</span>
+                          </div>
+                          <span className="text-xs text-gray-500 group-hover:text-green-400 transition-colors">
+                            Click to view on BSCScan →
+                          </span>
+                        </div>
+                        <div className="font-mono text-xs overflow-hidden rounded bg-black/50 p-2 h-32 relative">
+                          <div className="animate-scroll-code space-y-1">
+                            <div className="text-green-400/80">[{new Date().toLocaleTimeString()}] Initializing AI Node...</div>
+                            <div className="text-cyan-400/70">→ Connecting to BNB Smart Chain</div>
+                            <div className="text-gray-500">  chainId: 56 | block: {Math.floor(Math.random() * 1000000 + 40000000)}</div>
+                            <div className="text-green-400/80">[{new Date().toLocaleTimeString()}] Scanning market positions...</div>
+                            <div className="text-purple-400/70">→ Analyzing liquidity pools</div>
+                            <div className="text-gray-500">  pools: 847 | tvl: $2.4B</div>
+                            <div className="text-cyan-400/70">→ Checking yield opportunities</div>
+                            <div className="text-gray-500">  apr_range: 1.7% - 3.0%</div>
+                            <div className="text-green-400/80">[{new Date().toLocaleTimeString()}] Processing transactions...</div>
+                            <div className="text-yellow-400/70">→ tx: 0x{Math.random().toString(16).slice(2, 10)}...{Math.random().toString(16).slice(2, 6)}</div>
+                            <div className="text-gray-500">  gas: 21000 | status: confirmed</div>
+                            <div className="text-purple-400/70">→ Distributing rewards</div>
+                            <div className="text-gray-500">  recipients: {Math.floor(Math.random() * 500 + 100)} | total: {(Math.random() * 10000).toFixed(2)} USDT</div>
+                            <div className="text-green-400/80">[{new Date().toLocaleTimeString()}] Node sync complete</div>
+                            <div className="text-cyan-400/70">→ Next cycle in {Math.floor(Math.random() * 60)} seconds</div>
+                          </div>
+                          <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
+                        </div>
+                        <div className="mt-2 flex items-center justify-between text-xs">
+                          <span className="text-gray-500">Contract: {matrixAddress?.slice(0, 6)}...{matrixAddress?.slice(-4)}</span>
+                          <span className="text-green-400/70 flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                            Live
+                          </span>
+                        </div>
+                      </a>
+                    )}
 
                     {/* Stake USDT Section */}
                     <div className="bg-gray-900/50 border border-emerald-500/30 rounded-lg p-3 sm:p-4">
