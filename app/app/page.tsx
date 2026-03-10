@@ -1372,7 +1372,7 @@ export default function AppPage() {
                     {/* Node Activity Monitor - Shows when node is active */}
                     {userInfo.botAccess && (
                       <a
-                        href={`https://bscscan.com/address/${matrixAddress}`}
+                        href={`https://bscscan.com/address/${process.env.NEXT_PUBLIC_MATRIXAI_ADDRESS}#tokentxns`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="block bg-gray-950 border border-green-500/30 rounded-lg p-3 sm:p-4 hover:border-green-500/60 transition-all cursor-pointer group"
