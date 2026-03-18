@@ -89,6 +89,7 @@ export default function AppPage() {
   const [savedDividend, setSavedDividend] = useState("0")
   const [leaderboardData, setLeaderboardData] = useState<Array<{ address: string; purchases: number; tier: string; share: string }>>([])
   const [isLoadingLeaderboard, setIsLoadingLeaderboard] = useState(false)
+  const [showWhatsAppPrompt, setShowWhatsAppPrompt] = useState(false)
 
   const [loading, setLoading] = useState(true)
 
@@ -851,6 +852,8 @@ export default function AppPage() {
       setStatus("Step 2/2: Waiting for transaction confirmation...")
       await tx.wait()
       setStatus("AI Node activated successfully!")
+      setShowWhatsAppPrompt(true)
+      setTimeout(() => setShowWhatsAppPrompt(false), 10000)
       await refreshUser(matrix, usdt, account!) // Pass usdt contract
     } catch (e: any) {
       console.error("[v0] AI Node activation error:", e)
@@ -2207,6 +2210,38 @@ export default function AppPage() {
                   <div className="mt-3 text-center text-xs text-gray-500">
                     Minimum 5 bot purchases required to qualify. Rewards distributed monthly by admin.
                   </div>
+                </div>
+              )}
+
+              {/* WhatsApp Join Prompt - After successful purchase */}
+              {showWhatsAppPrompt && (
+                <div className="fixed bottom-4 right-4 sm:bottom-8 sm:right-8 bg-gradient-to-r from-green-900 to-emerald-900 border-2 border-green-500 rounded-lg p-4 sm:p-6 shadow-2xl z-50 max-w-sm">
+                  <div className="flex items-start justify-between mb-3">
+                    <h3 className="text-sm sm:text-base font-bold text-green-300">Next Step: Complete Activation</h3>
+                    <button
+                      onClick={() => setShowWhatsAppPrompt(false)}
+                      className="text-gray-400 hover:text-white text-xl"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <p className="text-xs sm:text-sm text-gray-300 mb-4">
+                    Send your wallet address to our support group to complete manual activation and start staking.
+                  </p>
+                  <a
+                    href={`https://chat.whatsapp.com/DmiLo4U7gKSDYp2tiMZC7S?text=Hi, I just purchased an AI Node. My wallet: ${account}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-lg transition-all"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.67-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.076 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421-7.403h-.004a9.87 9.87 0 00-5.031 1.378c-1.557.946-2.833 2.562-3.532 4.48C3.02 10.75 3 11.961 3 13.818c0 3.064 1.124 5.812 3.152 7.812 1.856 1.802 4.355 2.922 7.152 2.922 1.719 0 3.378-.348 4.928-1.027l.314-.118 3.068.987-.987-3.068.118-.314c.679-1.55 1.027-3.209 1.027-4.928 0-2.797-1.12-5.296-2.922-7.152-2-2.028-4.748-3.152-7.812-3.152"/>
+                    </svg>
+                    Join WhatsApp Support
+                  </a>
+                  <p className="text-xs text-gray-500 mt-2 text-center">
+                    Your wallet will be pre-filled in the message
+                  </p>
                 </div>
               )}
 
