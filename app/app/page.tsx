@@ -1527,7 +1527,7 @@ export default function AppPage() {
 
                   {/* Referral Downline List */}
                   {userReferralCode && (
-                    <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-3 sm:p-4 mb-3 sm:mb-4">
+                    <div className="w-full bg-purple-900/20 border border-purple-500/30 rounded-lg p-3 sm:p-4 mb-3 sm:mb-4">
                       <div className="flex items-center justify-between mb-3">
                         <h3 className="text-base sm:text-lg font-bold text-purple-300">
                           Your Referral Downline
