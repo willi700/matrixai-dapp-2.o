@@ -4,6 +4,7 @@ import Header from "@/components/Header"
 import { useState, useEffect } from "react"
 import { getContracts, fromUnits } from "@/lib/contract"
 import { ethers } from "ethers"
+import Link from "next/link"
 
 interface UserInfo {
   stakeAmount: string
@@ -1246,6 +1247,22 @@ export default function AppPage() {
             </div>
           ) : (
             <>
+              {/* Dashboard Navigation Tabs */}
+              <div className="mb-4 sm:mb-6 flex flex-wrap gap-2 items-center">
+                <Link
+                  href="/app"
+                  className="px-3 sm:px-4 py-2 rounded-lg bg-primary/20 border border-primary/40 text-primary font-semibold text-xs sm:text-sm hover:bg-primary/30 transition-all"
+                >
+                  Dashboard
+                </Link>
+                <Link
+                  href="/app/leaderboard"
+                  className="px-3 sm:px-4 py-2 rounded-lg bg-card border border-border hover:border-primary/50 text-foreground font-semibold text-xs sm:text-sm transition-all"
+                >
+                  Leaderboards
+                </Link>
+              </div>
+
               {/* Display contract validation error if it exists */}
               {contractValidationError && (
                 <div className="bg-red-900/30 border border-red-500/40 rounded-lg p-6 mb-4">
