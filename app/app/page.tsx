@@ -1525,17 +1525,17 @@ export default function AppPage() {
                     </div>
                   )}
 
-                  {/* Referral Downline List */}
+                  {/* Referral Downline List - Full width on mobile */}
                   {userReferralCode && (
-                    <div className="w-full bg-purple-900/20 border border-purple-500/30 rounded-lg p-3 sm:p-4 mb-3 sm:mb-4">
-                      <div className="flex items-center justify-between mb-3">
+                    <div className="col-span-1 md:col-span-2 w-full bg-purple-900/20 border border-purple-500/30 rounded-lg p-3 sm:p-4 mb-3 sm:mb-4">
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-3">
                         <h3 className="text-base sm:text-lg font-bold text-purple-300">
                           Your Referral Downline
                         </h3>
                         <button
                           onClick={() => matrix && account && fetchReferralDownline(matrix, account)}
                           disabled={isLoadingDownline}
-                          className="text-xs bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 px-3 py-1 rounded transition-all disabled:opacity-50"
+                          className="w-full sm:w-auto text-xs bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 px-3 py-1 rounded transition-all disabled:opacity-50"
                         >
                           {isLoadingDownline ? "Loading..." : "Refresh"}
                         </button>
@@ -1548,7 +1548,7 @@ export default function AppPage() {
                           No referrals yet. Share your referral link to start earning.
                         </div>
                       ) : (
-                        <div className="space-y-2 max-h-64 overflow-y-auto">
+                        <div className="space-y-2 max-h-96 overflow-y-auto">
                           <div className="hidden sm:grid grid-cols-12 gap-2 text-xs text-gray-500 px-2 pb-1 border-b border-purple-500/20">
                             <div className="col-span-1">#</div>
                             <div className="col-span-6">Wallet Address</div>
