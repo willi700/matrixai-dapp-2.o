@@ -1255,12 +1255,6 @@ export default function AppPage() {
                 >
                   Dashboard
                 </Link>
-                <Link
-                  href="/app/leaderboard"
-                  className="px-3 sm:px-4 py-2 rounded-lg bg-card border border-border hover:border-primary/50 text-foreground font-semibold text-xs sm:text-sm transition-all"
-                >
-                  Leaderboards
-                </Link>
               </div>
 
               {/* Display contract validation error if it exists */}
