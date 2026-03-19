@@ -35,42 +35,83 @@ export default function LeaderboardPage() {
   const [showMyTeam, setShowMyTeam] = useState(false)
   const [selectedLeader, setSelectedLeader] = useState<LeaderboardEntry | null>(null)
 
-  // Connect wallet
+  // Connect wallet - improved with better event listeners
   useEffect(() => {
     const connectWallet = async () => {
       if (typeof window !== "undefined" && window.ethereum) {
         try {
+          console.log("[v0] Leaderboard: Checking for connected accounts...")
           const accounts = await window.ethereum.request({ method: "eth_accounts" })
+          console.log("[v0] Leaderboard: Found accounts:", accounts)
+          
           if (accounts.length > 0) {
             setAccount(accounts[0])
+            console.log("[v0] Leaderboard: Set account:", accounts[0])
+            
             const chainId = await window.ethereum.request({ method: "eth_chainId" })
-            if (parseInt(chainId, 16) === MAINNET_CHAIN_ID) {
+            const currentChainId = parseInt(chainId, 16)
+            console.log("[v0] Leaderboard: Current chain ID:", currentChainId)
+            
+            if (currentChainId === MAINNET_CHAIN_ID) {
               const { matrix: matrixContract } = getContracts(
                 new ethers.BrowserProvider(window.ethereum),
                 MAINNET_MATRIXAI_ADDRESS,
                 MAINNET_USDT_ADDRESS
               )
               setMatrix(matrixContract)
+              console.log("[v0] Leaderboard: Contract loaded successfully")
+              
+              // Fetch leaderboard data automatically when connected
+              await fetchTeamLeaderboard()
+            } else {
+              setError(`Wrong chain. Please switch to BSC (Chain ID: ${MAINNET_CHAIN_ID})`)
+              console.error("[v0] Leaderboard: Wrong chain ID:", currentChainId)
             }
+          } else {
+            console.log("[v0] Leaderboard: No connected accounts found")
           }
-        } catch (err) {
-          console.error("[v0] Wallet connection error:", err)
+        } catch (err: any) {
+          console.error("[v0] Leaderboard: Wallet connection error:", err.message)
+          setError("Failed to connect wallet")
         }
+      } else {
+        setError("Wallet not detected. Please install MetaMask or use SafePal")
       }
     }
 
     connectWallet()
 
+    // Listen for account changes
     if (typeof window !== "undefined" && window.ethereum) {
-      window.ethereum.on("accountsChanged", (accounts: string[]) => {
-        if (accounts.length > 0) setAccount(accounts[0])
-      })
+      const handleAccountsChanged = (accounts: string[]) => {
+        console.log("[v0] Leaderboard: Accounts changed:", accounts)
+        if (accounts.length > 0) {
+          setAccount(accounts[0])
+        } else {
+          setAccount(null)
+          setMatrix(null)
+        }
+      }
+
+      const handleChainChanged = (chainId: string) => {
+        console.log("[v0] Leaderboard: Chain changed:", parseInt(chainId, 16))
+        window.location.reload()
+      }
+
+      window.ethereum.on("accountsChanged", handleAccountsChanged)
+      window.ethereum.on("chainChanged", handleChainChanged)
+
+      return () => {
+        window.ethereum.removeListener("accountsChanged", handleAccountsChanged)
+        window.ethereum.removeListener("chainChanged", handleChainChanged)
+      }
     }
   }, [])
 
   // Fetch team volume leaderboard
   const fetchTeamLeaderboard = async () => {
     if (!matrix) {
+      console.log("[v0] Leaderboard: Contract not loaded yet")
       setError("Contract not loaded")
       return
     }
@@ -78,10 +119,13 @@ export default function LeaderboardPage() {
     try {
       setIsLoading(true)
       setError("")
+      setStatus("Fetching leaderboard data...")
+      console.log("[v0] Leaderboard: Starting fetch...")
 
       // Query BotPurchased events to get all referrers
       const filter = matrix.filters.BotPurchased()
       const events = await matrix.queryFilter(filter, 0, "latest")
+      console.log("[v0] Leaderboard: Found", events.length, "BotPurchased events")
 
       // Build referrer data map
       const referrerData: Record<string, { directReferrals: string[]; stakes: Record<string, string> }> = {}
@@ -99,6 +143,69 @@ export default function LeaderboardPage() {
           }
         }
       }
+
+      console.log("[v0] Leaderboard: Found", Object.keys(referrerData).length, "referrers")
+
+      // Fetch deposit balances for each leader and their downlines
+      const leaderboardList: LeaderboardEntry[] = []
+
+      for (const [referrerAddr, data] of Object.entries(referrerData)) {
+        try {
+          // Get referrer's personal stake
+          const personalStakeBig = await matrix.depositBalance(referrerAddr)
+          const personalStake = fromUnits(personalStakeBig)
+
+          // Get downline stakes
+          let downlineTotal = "0"
+          const directReferrals = []
+
+          for (const buyer of data.directReferrals) {
+            try {
+              const buyerStakeBig = await matrix.depositBalance(buyer)
+              const buyerStake = fromUnits(buyerStakeBig)
+              data.stakes[buyer] = buyerStake
+              downlineTotal = (Number(downlineTotal) + Number(buyerStake)).toFixed(2)
+              directReferrals.push({ address: buyer, stake: buyerStake })
+            } catch (err) {
+              console.error("[v0] Leaderboard: Error fetching stake for", buyer, err)
+            }
+          }
+
+          const totalTeamVolume = (Number(personalStake) + Number(downlineTotal)).toFixed(2)
+
+          leaderboardList.push({
+            address: referrerAddr,
+            personalStake,
+            downlineStake: downlineTotal,
+            totalTeamVolume,
+            downlineCount: data.directReferrals.length,
+            rank: 0,
+            myTeamBreakdown: { directReferrals }
+          })
+        } catch (err) {
+          console.error("[v0] Leaderboard: Error processing referrer", referrerAddr, err)
+        }
+      }
+
+      // Sort by total team volume and assign ranks
+      leaderboardList.sort((a, b) => Number(b.totalTeamVolume) - Number(a.totalTeamVolume))
+      leaderboardList.forEach((entry, index) => {
+        entry.rank = index + 1
+      })
+
+      setTeamLeaderboard(leaderboardList)
+      setStatus("Leaderboard loaded successfully")
+      console.log("[v0] Leaderboard: Loaded", leaderboardList.length, "entries")
+      
+      // Clear status after 3 seconds
+      setTimeout(() => setStatus(""), 3000)
+    } catch (err: any) {
+      console.error("[v0] Leaderboard: Fetch error:", err.message)
+      setError("Failed to fetch leaderboard: " + err.message)
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
       // Fetch staking data for each referrer and their direct downlines
       const leaderboardData: LeaderboardEntry[] = []
