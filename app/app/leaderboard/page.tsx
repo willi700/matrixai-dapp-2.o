@@ -61,8 +61,8 @@ export default function LeaderboardPage() {
               setMatrix(matrixContract)
               console.log("[v0] Leaderboard: Contract loaded successfully")
               
-              // Fetch leaderboard data automatically when connected
-              await fetchTeamLeaderboard()
+              // Fetch leaderboard data with the contract directly
+              await fetchTeamLeaderboard(matrixContract)
             } else {
               setError(`Wrong chain. Please switch to BSC (Chain ID: ${MAINNET_CHAIN_ID})`)
               console.error("[v0] Leaderboard: Wrong chain ID:", currentChainId)
@@ -109,8 +109,9 @@ export default function LeaderboardPage() {
   }, [])
 
   // Fetch team volume leaderboard
-  const fetchTeamLeaderboard = async () => {
-    if (!matrix) {
+  const fetchTeamLeaderboard = async (contractToUse?: any) => {
+    const contractInstance = contractToUse || matrix
+    if (!contractInstance) {
       console.log("[v0] Leaderboard: Contract not loaded yet")
       setError("Contract not loaded")
       return
@@ -123,8 +124,8 @@ export default function LeaderboardPage() {
       console.log("[v0] Leaderboard: Starting fetch...")
 
       // Query BotPurchased events to get all referrers
-      const filter = matrix.filters.BotPurchased()
-      const events = await matrix.queryFilter(filter, 0, "latest")
+      const filter = contractInstance.filters.BotPurchased()
+      const events = await contractInstance.queryFilter(filter, 0, "latest")
       console.log("[v0] Leaderboard: Found", events.length, "BotPurchased events")
 
       // Build referrer data map
@@ -152,7 +153,7 @@ export default function LeaderboardPage() {
       for (const [referrerAddr, data] of Object.entries(referrerData)) {
         try {
           // Get referrer's personal stake
-          const personalStakeBig = await matrix.depositBalance(referrerAddr)
+          const personalStakeBig = await contractInstance.depositBalance(referrerAddr)
           const personalStake = fromUnits(personalStakeBig)
 
           // Get downline stakes
@@ -161,7 +162,7 @@ export default function LeaderboardPage() {
 
           for (const buyer of data.directReferrals) {
             try {
-              const buyerStakeBig = await matrix.depositBalance(buyer)
+              const buyerStakeBig = await contractInstance.depositBalance(buyer)
               const buyerStake = fromUnits(buyerStakeBig)
               data.stakes[buyer] = buyerStake
               downlineTotal = (Number(downlineTotal) + Number(buyerStake)).toFixed(2)
