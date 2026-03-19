@@ -4,6 +4,7 @@ import Header from "@/components/Header"
 import { useState, useEffect } from "react"
 import { getContracts, fromUnits } from "@/lib/contract"
 import { ethers } from "ethers"
+import Link from "next/link"
 
 interface UserInfo {
   stakeAmount: string
