@@ -272,6 +272,21 @@ export default function AppPage() {
       const browserProvider = new ethers.BrowserProvider(provider)
       const signer = await browserProvider.getSigner()
 
+      // ── Network check FIRST — before any contract calls ───────────────────
+      // selectedChainIdRef.current always reflects the current toggle selection
+      const network = await browserProvider.getNetwork()
+      const chainId = Number(network.chainId)
+      setCurrentChainId(chainId)
+      const isCorrect = chainId === selectedChainIdRef.current
+      setIsCorrectNetwork(isCorrect)
+
+      if (!isCorrect) {
+        setShowNetworkWarning(true)
+        setIsConnecting(false)
+        return
+      }
+      // ─────────────────────────────────────────────────────────────────────
+
       const {
         matrixContract,
         usdtContract,
@@ -339,19 +354,6 @@ export default function AppPage() {
         console.log("[v0] Could not fetch communityPoolBp, using default:", error)
         setCommunityPoolBp("100")
         setIsRewardsPaused(false)
-      }
-
-      // Check current network — use ref so we always read the latest selected chain
-      const network = await browserProvider.getNetwork()
-      const chainId = Number(network.chainId)
-      setCurrentChainId(chainId)
-      const isCorrect = chainId === selectedChainIdRef.current
-      setIsCorrectNetwork(isCorrect)
-
-      if (!isCorrect) {
-        setShowNetworkWarning(true)
-        setIsConnecting(false)
-        return
       }
 
       // Load user data
@@ -873,8 +875,10 @@ export default function AppPage() {
       setStatus("Depositing...")
       await tx.wait()
       setStatus("Deposit successful")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
+    } catch (e: any) {
       setError(e.message || String(e))
+      setStatus("")
     }
   }
 
