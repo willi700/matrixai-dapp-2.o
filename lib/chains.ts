@@ -62,13 +62,12 @@ export const BASE_CHAIN: ChainConfig = {
   rpcUrl: "https://mainnet.base.org",
   explorerUrl: "https://basescan.org",
   explorerName: "BaseScan",
-  // TODO: Replace with your deployed Base contract address
-  contractAddress: "0x0000000000000000000000000000000000000000",
+  contractAddress: "0x1F0eE317ff81ab68f2Baf18F5B0d410A378CAf1f",
   usdtAddress: "0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2", // USDT on Base (6 decimals)
   usdtDecimals: 6,
   chainIdHex: "0x2105",
   color: "#0052FF", // Base blue
-  isLive: false, // Set to true after deploying contract on Base
+  isLive: true,
 }
 
 export const SUPPORTED_CHAINS: Record<SupportedChainId, ChainConfig> = {

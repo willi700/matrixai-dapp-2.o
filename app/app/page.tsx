@@ -589,16 +589,8 @@ export default function AppPage() {
         paused = false
       }
 
-      console.log("[v0] Contract validation completed!")
-      console.log("  - Bot Price:", ethers.formatUnits(botPrice, 18), "USDT")
-      console.log("  - Min Deposit:", ethers.formatUnits(minDeposit, 18), "USDT")
-      console.log("  - Total Staked:", ethers.formatUnits(totalStaked, 18), "USDT")
-      console.log("  - Paused:", paused)
-
       setContractValidationError(null)
-
       await refreshUser(matrixContract, usdtContract, userAddr, activeChain.usdtDecimals)
-
       return true
     } catch (e: any) {
       console.error("[v0] Contract validation failed:", e)
@@ -611,77 +603,75 @@ export default function AppPage() {
 
   async function refreshUser(mat: any, usdtContract: any, addr: string, decimals = 18) {
     try {
-      console.log("[v0] refreshUser called for address:", addr)
+      // ── Base chain path ────────────────────────────────────────────────────
+      // Base contract exposes a users(address) struct + pendingProfit(address).
+      // It has no depositBalance/referralPending/dailyRateBp/etc.
+      if (activeChain.chainId === BASE_CHAIN.chainId) {
+        const userStruct = await mat.users(addr)
+        const pendingProfitRaw = await mat.pendingProfit(addr)
+        const usdtBalance = await usdtContract.balanceOf(addr)
+        const platformTotalStaked = await mat.totalStaked()
+        const dailyROIRaw = await mat.dailyROI()
 
-      // Use sequential calls instead of Promise.all for better SafePal compatibility
-      console.log("[v0] Fetching user deposit balance...")
-      const balance = await mat.depositBalance(addr)
-      
-      console.log("[v0] Fetching referral pending...")
-      const refPending = await mat.referralPending(addr)
-      
-      console.log("[v0] Fetching last claim...")
-      const lastClaim = await mat.lastProfitClaim(addr)
-      
-      console.log("[v0] Fetching deposit timestamp...")
-      const depositTime = await mat.depositTimestamp(addr)
-      
-      console.log("[v0] Fetching daily rate...")
-      const dailyRate = await mat.dailyRateBp()
-      
-      console.log("[v0] Fetching USDT balance...")
-      const usdtBalance = await usdtContract.balanceOf(addr)
-      
-      console.log("[v0] Fetching referral count...")
-      const refCount = await mat.referralCount(addr)
-      
-      console.log("[v0] Fetching user referral code...")
-      const userRefCode = await mat.referralCodeOf(addr)
-      
-      console.log("[v0] Fetching bot status for address:", addr)
-      let hasBot = false
-      try {
-        const hasBotResult = await mat.hasFreeBot(addr)
-        console.log("[v0] hasFreeBot raw result:", hasBotResult)
-        console.log("[v0] hasFreeBot type:", typeof hasBotResult)
-        hasBot = Boolean(hasBotResult)
-        console.log("[v0] hasFreeBot converted to boolean:", hasBot)
-      } catch (botError) {
-        console.error("[v0] Error fetching hasFreeBot:", botError)
-        hasBot = false
+        setHasFreeBot(null) // Not applicable on Base
+        setReferralCount(0) // No referralCount on Base
+        setUserReferralCode("") // No referral codes on Base
+
+        setWalletBalance(fromUnits(usdtBalance, decimals))
+        setTotalStaked(fromUnits(platformTotalStaked, decimals))
+        // dailyROI is in basis points (e.g. 170 = 1.70%)
+        setDailyYield((Number(dailyROIRaw) / 100).toFixed(2))
+
+        setUserInfo({
+          stakeAmount: fromUnits(userStruct.deposit, decimals),
+          withdrawableStakeProfit: fromUnits(pendingProfitRaw, decimals),
+          pendingReferral: fromUnits(userStruct.referralBalance, decimals),
+          lockEnd: 0, // Base contract does not enforce a lock end timestamp
+          botAccess: isOwner ? true : Boolean(userStruct.botActive),
+          claimedReferral: "0",
+        })
+
+        if (isOwner) {
+          try {
+            const lockDur = await mat.lockDuration()
+            const lockDays = Math.round(Number(lockDur) / 86400)
+            setCurrentLockDuration(String(lockDays))
+          } catch {}
+        }
+
+        fetchLeaderboard(mat, savedDividend)
+        return
       }
-      
-      console.log("[v0] Fetching total staked...")
-      const platformTotalStaked = await mat.totalStaked()
+
+      // ── BNB chain path (MatrixAIEnhanced — unchanged) ─────────────────────
+      const balance = await mat.depositBalance(addr)
+      const refPending = await mat.referralPending(addr)
+      const lastClaim = await mat.lastProfitClaim(addr)
+      const depositTime = await mat.depositTimestamp(addr)
+      const dailyRate = await mat.dailyRateBp()
+      const usdtBalance = await usdtContract.balanceOf(addr)
+      const refCount = await mat.referralCount(addr)
+      const userRefCode = await mat.referralCodeOf(addr)
+      let hasBot = false
 
       setDailyYield((Number(dailyRate) / 100).toFixed(2))
       setTotalStaked(fromUnits(platformTotalStaked, decimals))
-      console.log("[v0] Platform total staked:", ethers.formatUnits(platformTotalStaked, 18), "USDT")
 
       if (isOwner) {
-        const communityPool = await mat.communityPoolBalance()
-        setCommunityPoolBalance(fromUnits(communityPool))
-        console.log("[v0] Community pool balance:", ethers.formatUnits(communityPool, 18), "USDT")
-
-        const adminEarningsData = await mat.adminEarnings()
-        setAdminEarnings(fromUnits(adminEarningsData))
-        console.log("[v0] Admin earnings:", ethers.formatUnits(adminEarningsData, 18), "USDT")
-
-        const lockDur = await mat.lockDuration()
-        const lockDays = Math.round(Number(lockDur) / 86400)
-        setCurrentLockDuration(String(lockDays))
-        console.log("[v0] Lock duration:", lockDays, "days")
+        try {
+          const communityPool = await mat.communityPoolBalance()
+          setCommunityPoolBalance(fromUnits(communityPool))
+        } catch {}
+        try {
+          const adminEarningsData = await mat.adminEarnings()
+          setAdminEarnings(fromUnits(adminEarningsData))
+        } catch {}
+        try {
+          const lockDur = await mat.lockDuration()
+          const lockDays = Math.round(Number(lockDur) / 86400)
+          setCurrentLockDuration(String(lockDays))
+        } catch {}
       }
-
-      console.log("[v0] === User Data Fetched ===")
-      console.log("  - Deposit balance:", ethers.formatUnits(balance, 18), "USDT")
-      console.log("  - Referral pending:", ethers.formatUnits(refPending, 18), "USDT")
-      console.log("  - Referral count:", Number(refCount))
-      console.log("  - User referral code:", userRefCode)
-      console.log("  - Has free bot:", hasBot)
-      console.log("  - Bot access (raw value):", hasBot)
-      console.log("  - Bot access (type):", typeof hasBot)
-      console.log("  - Bot access (boolean check):", Boolean(hasBot))
 
       setWalletBalance(fromUnits(usdtBalance, decimals))
       setReferralCount(Number(refCount))
@@ -699,7 +689,6 @@ export default function AppPage() {
         const denominator = BigInt(10000) * BigInt(86400)
         const profit = numerator / denominator
         accruedProfit = fromUnits(profit)
-        console.log("[v0] Calculated profit:", accruedProfit, "USDT")
       }
 
       const depositTimeNum = Number(depositTime)
@@ -713,40 +702,26 @@ export default function AppPage() {
         pendingReferral: fromUnits(refPending, decimals),
         lockEnd: lockEnd,
         botAccess: hasBotAccess,
+        claimedReferral: "0",
       }
 
-      console.log("[v0] === Final User Info ===")
-      console.log("  - Stake amount:", newUserInfo.stakeAmount, "USDT")
-      console.log("  - Withdrawable profit:", newUserInfo.withdrawableStakeProfit, "USDT")
-      console.log("  - Bot access:", newUserInfo.botAccess)
-      console.log("  - Is Admin:", isOwner)
-      console.log("  - Complete userInfo object:", JSON.stringify(newUserInfo, null, 2))
       setUserInfo(newUserInfo)
 
-      // Fetch referral downline if user has a referral code
+      // Fetch referral downline if user has a referral code (BNB only)
       if (userRefCode && userRefCode.length > 0) {
         fetchReferralDownline(mat, addr)
       }
 
       // Fetch leaderboard (public, runs for all users)
       fetchLeaderboard(mat, savedDividend)
-
-      console.log("[v0] refreshUser complete!")
     } catch (e) {
-      console.error("[v0] refreshUser error:", e)
-      console.error("[v0] Error details:", e instanceof Error ? e.message : String(e))
-      console.error("[v0] Error stack:", e instanceof Error ? e.stack : "No stack trace")
+      console.error("[v0] refreshUser error:", e instanceof Error ? e.message : String(e))
     }
   }
 
   async function approveIfNeeded(amount: bigint) {
     try {
-      // Get current allowance
       const allowance = await usdt.allowance(account, matrixAddress)
-      console.log("[v0] Current USDT allowance:", ethers.formatUnits(allowance, 18))
-      console.log("[v0] Required amount:", ethers.formatUnits(amount, 18))
-
-      // Approve if insufficient
       if (BigInt(allowance) < BigInt(amount)) {
         setStatus("Step 1/2: Approving USDT for Ravo...")
         const tx = await usdt.approve(matrixAddress, ethers.MaxUint256)
@@ -773,7 +748,7 @@ export default function AppPage() {
 
       const downline = events.map((event: any) => ({
         address: event.args.buyer,
-        paid: ethers.formatUnits(event.args.paid, 18),
+          paid: ethers.formatUnits(event.args.paid, USDT_DECIMALS),
         timestamp: 0,
       }))
 
@@ -880,24 +855,17 @@ export default function AppPage() {
       setError("")
       setStatus("")
 
-      console.log("[v0] Deposit - Contract address:", await matrix.getAddress())
-      console.log("[v0] Deposit - Amount:", depositAmount, "USDT")
-
       const amt = ethers.parseUnits(String(depositAmount), USDT_DECIMALS)
-      console.log("[v0] Deposit - Amount in wei:", amt.toString())
-
       const balance = await usdt.balanceOf(account)
-      console.log("[v0] Your USDT balance:", ethers.formatUnits(balance, 18), "USDT")
 
       if (BigInt(balance) < BigInt(amt)) {
         throw new Error(
-          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, 18)} USDT but trying to deposit ${depositAmount} USDT`,
+          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, USDT_DECIMALS)} USDT but trying to deposit ${depositAmount} USDT`,
         )
       }
 
       await approveIfNeeded(amt)
 
-      console.log("[v0] Deposit - Calling matrix.deposit()...")
       const tx = await matrix.deposit(amt)
       setStatus("Depositing...")
       await tx.wait()
@@ -912,34 +880,39 @@ export default function AppPage() {
       setError("")
       setStatus("")
 
-      console.log("[v0] BuyBot - Contract address:", await matrix.getAddress())
-
       const price = await matrix.botPrice()
-      console.log("[v0] AI Node price:", ethers.formatUnits(price, 18), "USDT")
-      console.log("[v0] AI Node price in wei:", price.toString())
-
       const balance = await usdt.balanceOf(account)
-      console.log("[v0] Your USDT balance:", ethers.formatUnits(balance, 18), "USDT")
 
       if (BigInt(balance) < BigInt(price)) {
         throw new Error(
-          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, 18)} USDT but need ${ethers.formatUnits(price, 18)} USDT`,
+          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, USDT_DECIMALS)} USDT but need ${ethers.formatUnits(price, USDT_DECIMALS)} USDT`,
         )
       }
 
       await approveIfNeeded(price)
 
-      const refCode = referralCode || ""
-
-      console.log("[v0] BuyBot - Calling matrix.buyBot() with refCode:", refCode)
       setStatus("Step 2/2: Activating AI Node... (confirm in wallet)")
-      const tx = await matrix.buyBot(refCode)
+
+      let tx
+      if (selectedChainId === BASE_CHAIN.chainId) {
+        // Base contract: buyBot(address referrer) — referral is a wallet address or zero
+        const referrerAddress =
+          referralCode && ethers.isAddress(referralCode)
+            ? referralCode
+            : "0x0000000000000000000000000000000000000000"
+        tx = await matrix.buyBot(referrerAddress)
+      } else {
+        // BNB contract: buyBot(string refCode)
+        const refCode = referralCode || ""
+        tx = await matrix.buyBot(refCode)
+      }
+
       setStatus("Step 2/2: Waiting for transaction confirmation...")
       await tx.wait()
       setStatus("AI Node activated successfully!")
       setShowWhatsAppPrompt(true)
       setTimeout(() => setShowWhatsAppPrompt(false), 10000)
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
     } catch (e: any) {
       console.error("[v0] AI Node activation error:", e)
       setError(e.message || String(e))
@@ -1110,7 +1083,10 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      const tx = await matrix.pauseContract()
+      // Base contract uses pauseWithdrawals(); BNB uses pauseContract()
+      const tx = selectedChainId === BASE_CHAIN.chainId
+        ? await matrix.pauseWithdrawals()
+        : await matrix.pauseContract()
       setStatus("Pausing contract...")
       await tx.wait()
       setStatus("Contract paused!")
@@ -1124,7 +1100,10 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      const tx = await matrix.resumeContract()
+      // Base contract uses resumeWithdrawals(); BNB uses resumeContract()
+      const tx = selectedChainId === BASE_CHAIN.chainId
+        ? await matrix.resumeWithdrawals()
+        : await matrix.resumeContract()
       setStatus("Resuming contract...")
       await tx.wait()
       setStatus("Contract resumed!")
@@ -1135,7 +1114,9 @@ export default function AppPage() {
   }
 
   async function generateReferralCode() {
-    if (isGeneratingReferral) return // Prevent multiple clicks
+    // generateReferralCode is a BNB-only feature (MatrixAIEnhanced)
+    if (selectedChainId === BASE_CHAIN.chainId) return
+    if (isGeneratingReferral) return
 
     try {
       setIsGeneratingReferral(true)
@@ -1611,10 +1592,11 @@ export default function AppPage() {
                       </div>
                     </div>
 
-                    {/* Withdraw Stake Section */}
+                    {/* Withdraw Stake — BNB only (Base contract has no withdrawStake) */}
+                    {selectedChainId !== BASE_CHAIN.chainId && (
                     <div className="bg-gray-900/50 border border-orange-500/30 rounded-lg p-3 sm:p-4">
                       <h3 className="text-base sm:text-lg font-bold text-orange-300 mb-2 sm:mb-3">
-                        {"🔓 Withdraw Stake"}
+                        {"Withdraw Stake"}
                       </h3>
                       <div className="space-y-2 sm:space-y-3">
                         <div>
@@ -1635,6 +1617,7 @@ export default function AppPage() {
                         </button>
                       </div>
                     </div>
+                    )}
                   </div>
 
                   {/* Referral Stats Card */}
@@ -1799,6 +1782,19 @@ export default function AppPage() {
                         >
                           {Number(userInfo.pendingReferral) > 0 ? "Claim Referral Rewards" : "No Rewards to Claim"}
                         </button>
+                      </div>
+                    ) : selectedChainId === BASE_CHAIN.chainId ? (
+                      // Base chain: referrals use wallet address directly — no code generation needed
+                      <div className="space-y-2 sm:space-y-3">
+                        <p className="text-xs sm:text-sm text-gray-400">
+                          On Base, your wallet address is your referral link. Share it with others to earn commissions.
+                        </p>
+                        {account && (
+                          <div className="bg-gray-800/60 rounded-lg p-3">
+                            <p className="text-xs text-gray-400 mb-1">Your referral address</p>
+                            <p className="text-xs font-mono text-purple-300 break-all">{account}</p>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="space-y-2 sm:space-y-3">
