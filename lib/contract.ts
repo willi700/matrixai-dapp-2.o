@@ -1,5 +1,239 @@
 import { ethers } from "ethers"
+import type { ChainConfig } from "./chains"
 
+/**
+ * RAVO Contract ABIs
+ *
+ * BNB Chain uses MatrixAIEnhanced (RAVO_ABI_BNB) — refCode-based referrals, withdrawStake, etc.
+ * Base Chain uses the simpler MatrixAIV2 contract (RAVO_ABI_BASE) — address-based referrals.
+ * These are COMPLETELY SEPARATE. getContractsForChain() selects the correct ABI by chainId.
+ */
+
+// ─── Base Chain ABI (MatrixAIV2 — simpler contract, address referrer) ─────────
+const RAVO_ABI_BASE = [
+  {
+    inputs: [
+      { internalType: "address", name: "_usdt", type: "address" },
+      { internalType: "address", name: "_admin", type: "address" },
+    ],
+    stateMutability: "nonpayable",
+    type: "constructor",
+  },
+  // Events
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: false, internalType: "address", name: "admin", type: "address" },
+      { indexed: false, internalType: "uint256", name: "amount", type: "uint256" },
+    ],
+    name: "AdminWithdraw",
+    type: "event",
+  },
+  {
+    anonymous: false,
+    inputs: [{ indexed: false, internalType: "address", name: "user", type: "address" }],
+    name: "BotActivated",
+    type: "event",
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: false, internalType: "address", name: "user", type: "address" },
+      { indexed: false, internalType: "uint256", name: "amount", type: "uint256" },
+    ],
+    name: "Deposit",
+    type: "event",
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: false, internalType: "address", name: "admin", type: "address" },
+      { indexed: false, internalType: "uint256", name: "amount", type: "uint256" },
+    ],
+    name: "EmergencyWithdraw",
+    type: "event",
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: false, internalType: "address", name: "user", type: "address" },
+      { indexed: false, internalType: "uint256", name: "amount", type: "uint256" },
+    ],
+    name: "ProfitClaimed",
+    type: "event",
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: false, internalType: "address", name: "user", type: "address" },
+      { indexed: false, internalType: "uint256", name: "amount", type: "uint256" },
+    ],
+    name: "ReferralClaimed",
+    type: "event",
+  },
+  // Write functions
+  {
+    inputs: [{ internalType: "uint256", name: "amount", type: "uint256" }],
+    name: "adminWithdraw",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [{ internalType: "address", name: "referrer", type: "address" }],
+    name: "buyBot",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  { inputs: [], name: "claimProfit", outputs: [], stateMutability: "nonpayable", type: "function" },
+  { inputs: [], name: "claimReferral", outputs: [], stateMutability: "nonpayable", type: "function" },
+  {
+    inputs: [{ internalType: "uint256", name: "amount", type: "uint256" }],
+    name: "deposit",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  { inputs: [], name: "emergencyWithdrawAll", outputs: [], stateMutability: "nonpayable", type: "function" },
+  {
+    inputs: [{ internalType: "address", name: "user", type: "address" }],
+    name: "pauseUser",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  { inputs: [], name: "pauseWithdrawals", outputs: [], stateMutability: "nonpayable", type: "function" },
+  { inputs: [], name: "resumeWithdrawals", outputs: [], stateMutability: "nonpayable", type: "function" },
+  {
+    inputs: [{ internalType: "uint256", name: "_price", type: "uint256" }],
+    name: "setBotPrice",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [{ internalType: "uint256", name: "_rate", type: "uint256" }],
+    name: "setDailyROI",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [{ internalType: "uint256", name: "_secs", type: "uint256" }],
+    name: "setLockDuration",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [{ internalType: "uint256", name: "_max", type: "uint256" }],
+    name: "setMaxDeposit",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [{ internalType: "uint256", name: "_min", type: "uint256" }],
+    name: "setMinDeposit",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  // Read functions
+  {
+    inputs: [],
+    name: "admin",
+    outputs: [{ internalType: "address", name: "", type: "address" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [],
+    name: "botPrice",
+    outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [],
+    name: "dailyROI",
+    outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [],
+    name: "lockDuration",
+    outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [],
+    name: "maxDeposit",
+    outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [],
+    name: "minDeposit",
+    outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [],
+    name: "rewardPool",
+    outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [],
+    name: "totalStaked",
+    outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [],
+    name: "withdrawalPaused",
+    outputs: [{ internalType: "bool", name: "", type: "bool" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [{ internalType: "address", name: "", type: "address" }],
+    name: "users",
+    outputs: [
+      { internalType: "uint256", name: "deposit", type: "uint256" },
+      { internalType: "uint256", name: "lastClaim", type: "uint256" },
+      { internalType: "uint256", name: "referralBalance", type: "uint256" },
+      { internalType: "bool", name: "botActive", type: "bool" },
+      { internalType: "bool", name: "withdrawalPaused", type: "bool" },
+    ],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [{ internalType: "address", name: "user", type: "address" }],
+    name: "pendingProfit",
+    outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [],
+    name: "usdt",
+    outputs: [{ internalType: "address", name: "", type: "address" }],
+    stateMutability: "view",
+    type: "function",
+  },
+]
+
+// ─── BNB Chain ABI (MatrixAIEnhanced — refCode-based referrals, full feature set) ─
 const RAVO_ABI = [
   {
     inputs: [
@@ -482,11 +716,37 @@ const ERC20_ABI = [
   },
 ]
 
+/**
+ * Get contract instances scoped to a specific chain.
+ * Each chain returns completely independent contract instances —
+ * no state is shared between BNB and Base.
+ *
+ * BNB Chain (56)  → RAVO_ABI      (MatrixAIEnhanced, refCode-based buyBot)
+ * Base Chain (8453) → RAVO_ABI_BASE (MatrixAIV2, address-based buyBot)
+ */
+export function getContractsForChain(signerOrProvider: any, chain: ChainConfig) {
+  // Select the correct ABI for this chain — never mix them
+  const abi = chain.chainId === 8453 ? RAVO_ABI_BASE : RAVO_ABI
+  const matrix = new ethers.Contract(chain.contractAddress, abi, signerOrProvider)
+  const usdt = new ethers.Contract(chain.usdtAddress, ERC20_ABI, signerOrProvider)
+
+  return {
+    matrixContract: matrix,
+    usdtContract: usdt,
+    matrixAddress: chain.contractAddress,
+    usdtAddress: chain.usdtAddress,
+    usdtDecimals: chain.usdtDecimals,
+  }
+}
+
+/**
+ * Legacy helper kept for backwards compatibility with any remaining
+ * code that still calls getContracts() directly.
+ * Defaults to BNB mainnet addresses to preserve existing behaviour.
+ */
 export function getContracts(signerOrProvider: any, matrixAddr?: string, usdtAddr?: string) {
   const finalMatrixAddr = matrixAddr || "0xa5605a68994e4b0F78a81bbA8A97f08D1BbA2605"
-  const finalUsdtAddr = usdtAddr || "0x55d398326f99059fF775485246999027B3197955" // BSC Mainnet USDT
-
-  console.log("[v0] Using contract addresses:", { matrixAddr: finalMatrixAddr, usdtAddr: finalUsdtAddr })
+  const finalUsdtAddr = usdtAddr || "0x55d398326f99059fF775485246999027B3197955"
 
   const matrix = new ethers.Contract(finalMatrixAddr, RAVO_ABI, signerOrProvider)
   const usdt = new ethers.Contract(finalUsdtAddr, ERC20_ABI, signerOrProvider)
