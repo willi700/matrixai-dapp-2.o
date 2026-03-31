@@ -1,7 +1,7 @@
 "use client"
 
 import Header from "@/components/Header"
-import { useState, useEffect } from "react"
+import React, { useState, useEffect } from "react"
 import { getContractsForChain, fromUnits } from "@/lib/contract"
 import { ethers } from "ethers"
 import Link from "next/link"
@@ -24,6 +24,11 @@ export default function AppPage() {
   // These are completely isolated from each other — switching clears all state.
   const [selectedChainId, setSelectedChainId] = useState<SupportedChainId>(BNB_CHAIN.chainId)
   const activeChain: ChainConfig = getChainConfig(selectedChainId) ?? BNB_CHAIN
+
+  // Keep a ref so event listeners (chainChanged) always read the latest selectedChainId
+  // without going stale inside the useEffect closure.
+  const selectedChainIdRef = React.useRef<SupportedChainId>(selectedChainId)
+  React.useEffect(() => { selectedChainIdRef.current = selectedChainId }, [selectedChainId])
 
   // ── Legacy constants kept for backwards-compat with any remaining references ──
   const MAINNET_CHAIN_ID = activeChain.chainId
@@ -214,8 +219,8 @@ export default function AppPage() {
     setContractValidationError(null)
 
     try {
-      console.log("[v0] === Mainnet Configuration ===")
-      console.log("[v0] Chain ID:", MAINNET_CHAIN_ID)
+      console.log("[v0] === Chain Configuration ===")
+      console.log("[v0] Chain:", activeChain.name, "| ID:", activeChain.chainId)
       console.log("[v0] Ravo Address:", MAINNET_MATRIXAI_ADDRESS)
       console.log("[v0] USDT Address:", MAINNET_USDT_ADDRESS)
       console.log("[v0] Connecting with provider...")
@@ -336,12 +341,11 @@ export default function AppPage() {
         setIsRewardsPaused(false)
       }
 
-      // Check current network
+      // Check current network — use ref so we always read the latest selected chain
       const network = await browserProvider.getNetwork()
       const chainId = Number(network.chainId)
-      console.log("[v0] Current chain ID:", chainId, "Expected:", MAINNET_CHAIN_ID)
       setCurrentChainId(chainId)
-      const isCorrect = chainId === MAINNET_CHAIN_ID
+      const isCorrect = chainId === selectedChainIdRef.current
       setIsCorrectNetwork(isCorrect)
 
       if (!isCorrect) {
@@ -451,13 +455,12 @@ export default function AppPage() {
 
     const handleChainChanged = (chainId: string) => {
       const newChainId = Number(chainId)
-      console.log("[v0] Chain changed to:", newChainId)
       setCurrentChainId(newChainId)
-      const expectedChainId = MAINNET_CHAIN_ID // BSC Mainnet
+      // Use the ref so we always compare against the currently selected chain,
+      // not a stale closure value from when the effect first mounted.
+      const expectedChainId = selectedChainIdRef.current
       const isCorrect = newChainId === expectedChainId
-      console.log("[v0] Is correct network:", isCorrect)
       setIsCorrectNetwork(isCorrect)
-      // Reconnect when chain changes to refresh data
       if (isCorrect) {
         window.location.reload()
       }
