@@ -1,13 +1,19 @@
 import Link from "next/link"
 import WalletConnect from "./WalletConnect"
+import NetworkToggle from "./NetworkToggle"
+import type { SupportedChainId } from "@/lib/chains"
 
 interface HeaderProps {
   account: string | null
   connect: () => void
   disconnect: () => void
+  /** Present only on /app — controls chain switching */
+  activeChainId?: SupportedChainId
+  onChainSwitch?: (chainId: SupportedChainId) => void
+  isSwitchingNetwork?: boolean
 }
 
-export default function Header({ account, connect, disconnect }: HeaderProps) {
+export default function Header({ account, connect, disconnect, activeChainId, onChainSwitch, isSwitchingNetwork }: HeaderProps) {
   return (
     <header className="sticky top-0 z-50 backdrop-blur-xl bg-background/80 border-b border-border/50">
       <div className="max-w-7xl mx-auto px-6 lg:px-8">
@@ -50,6 +56,14 @@ export default function Header({ account, connect, disconnect }: HeaderProps) {
           </Link>
 
           <nav className="flex items-center gap-3">
+            {/* Network toggle — only shown on the dApp page */}
+            {activeChainId && onChainSwitch && (
+              <NetworkToggle
+                activeChainId={activeChainId}
+                onSwitch={onChainSwitch}
+                disabled={isSwitchingNetwork}
+              />
+            )}
             <Link
               href="/app"
               className="px-5 py-2.5 rounded-lg bg-card border border-border hover:border-primary/50 text-foreground font-medium transition-all hover:bg-card/80"

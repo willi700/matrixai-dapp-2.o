@@ -1,5 +1,13 @@
 import { ethers } from "ethers"
+import type { ChainConfig } from "./chains"
 
+/**
+ * RAVO Contract ABIs
+ *
+ * Both BNB and Base chains use the same MatrixAIEnhanced ABI.
+ * If the Base contract ever diverges, create a separate BASE_RAVO_ABI here
+ * and select it inside getContractsForChain() based on chainId.
+ */
 const RAVO_ABI = [
   {
     inputs: [
@@ -482,11 +490,32 @@ const ERC20_ABI = [
   },
 ]
 
+/**
+ * Get contract instances scoped to a specific chain.
+ * Each chain returns completely independent contract instances —
+ * no state is shared between BNB and Base.
+ */
+export function getContractsForChain(signerOrProvider: any, chain: ChainConfig) {
+  const matrix = new ethers.Contract(chain.contractAddress, RAVO_ABI, signerOrProvider)
+  const usdt = new ethers.Contract(chain.usdtAddress, ERC20_ABI, signerOrProvider)
+
+  return {
+    matrixContract: matrix,
+    usdtContract: usdt,
+    matrixAddress: chain.contractAddress,
+    usdtAddress: chain.usdtAddress,
+    usdtDecimals: chain.usdtDecimals,
+  }
+}
+
+/**
+ * Legacy helper kept for backwards compatibility with any remaining
+ * code that still calls getContracts() directly.
+ * Defaults to BNB mainnet addresses to preserve existing behaviour.
+ */
 export function getContracts(signerOrProvider: any, matrixAddr?: string, usdtAddr?: string) {
   const finalMatrixAddr = matrixAddr || "0xa5605a68994e4b0F78a81bbA8A97f08D1BbA2605"
-  const finalUsdtAddr = usdtAddr || "0x55d398326f99059fF775485246999027B3197955" // BSC Mainnet USDT
-
-  console.log("[v0] Using contract addresses:", { matrixAddr: finalMatrixAddr, usdtAddr: finalUsdtAddr })
+  const finalUsdtAddr = usdtAddr || "0x55d398326f99059fF775485246999027B3197955"
 
   const matrix = new ethers.Contract(finalMatrixAddr, RAVO_ABI, signerOrProvider)
   const usdt = new ethers.Contract(finalUsdtAddr, ERC20_ABI, signerOrProvider)

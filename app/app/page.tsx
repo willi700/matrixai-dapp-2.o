@@ -2,9 +2,11 @@
 
 import Header from "@/components/Header"
 import { useState, useEffect } from "react"
-import { getContracts, fromUnits } from "@/lib/contract"
+import { getContractsForChain, fromUnits } from "@/lib/contract"
 import { ethers } from "ethers"
 import Link from "next/link"
+import { BNB_CHAIN, BASE_CHAIN, getChainConfig, isSupportedChain } from "@/lib/chains"
+import type { ChainConfig, SupportedChainId } from "@/lib/chains"
 
 interface UserInfo {
   stakeAmount: string
@@ -16,9 +18,20 @@ interface UserInfo {
 }
 
 export default function AppPage() {
-  const MAINNET_CHAIN_ID = 56
-  const MAINNET_MATRIXAI_ADDRESS = "0xa5605a68994e4b0F78a81bbA8A97f08D1BbA2605"
-  const MAINNET_USDT_ADDRESS = "0x55d398326f99059fF775485246999027B3197955"
+  // ── Multi-chain state ─────────────────────────────────────────────────────
+  // selectedChainId is the chain the user has CHOSEN in the UI toggle.
+  // activeChain is the resolved config for that chain.
+  // These are completely isolated from each other — switching clears all state.
+  const [selectedChainId, setSelectedChainId] = useState<SupportedChainId>(BNB_CHAIN.chainId)
+  const activeChain: ChainConfig = getChainConfig(selectedChainId) ?? BNB_CHAIN
+
+  // ── Legacy constants kept for backwards-compat with any remaining references ──
+  const MAINNET_CHAIN_ID = activeChain.chainId
+  const MAINNET_MATRIXAI_ADDRESS = activeChain.contractAddress
+  const MAINNET_USDT_ADDRESS = activeChain.usdtAddress
+  const USDT_DECIMALS = activeChain.usdtDecimals
+
+  // ── State that resets on chain switch ────────────────────────────────────
 
   const [account, setAccount] = useState<string | null>(null)
   const [matrix, setMatrix] = useState<any>(null)
@@ -93,9 +106,82 @@ export default function AppPage() {
   const [showWhatsAppPrompt, setShowWhatsAppPrompt] = useState(false)
 
   const [loading, setLoading] = useState(true)
+  const [isSwitchingNetwork, setIsSwitchingNetwork] = useState(false)
 
   // Admin check is now determined by isOwner state, assuming is owner is set correctly
   const isAdmin = isOwner
+
+  // ── Chain switching ───────────────────────────────────────────────────────
+  // Switching chains resets ALL contract state to prevent cross-chain contamination.
+  // BNB funds/state are never visible when Base is selected and vice-versa.
+  async function handleChainSwitch(chainId: SupportedChainId) {
+    if (chainId === selectedChainId) return
+    setIsSwitchingNetwork(true)
+
+    // Reset all contract and user state — total isolation between chains
+    setMatrix(null)
+    setUsdt(null)
+    setMatrixAddress("")
+    setUsdtAddress("")
+    setAccount(null)
+    setUserInfo({
+      stakeAmount: "0",
+      withdrawableStakeProfit: "0",
+      pendingReferral: "0",
+      lockEnd: 0,
+      botAccess: false,
+      claimedReferral: "0",
+    })
+    setBotPrice("0")
+    setMinDeposit("0")
+    setIsOwner(false)
+    setWalletBalance("0")
+    setReferralCount(0)
+    setUserReferralCode("")
+    setTotalStaked("0")
+    setCurrentChainId(null)
+    setIsCorrectNetwork(true)
+    setError("")
+    setStatus("")
+    setContractValidationError(null)
+    setReferralDownline([])
+    setLeaderboardData([])
+
+    setSelectedChainId(chainId)
+
+    // If wallet is connected, ask it to switch networks too
+    if (typeof window !== "undefined" && window.ethereum) {
+      const targetChain = getChainConfig(chainId)
+      if (targetChain) {
+        try {
+          await window.ethereum.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: targetChain.chainIdHex }],
+          })
+        } catch (switchErr: any) {
+          // Chain not added to wallet yet — add it
+          if (switchErr.code === 4902) {
+            try {
+              await window.ethereum.request({
+                method: "wallet_addEthereumChain",
+                params: [{
+                  chainId: targetChain.chainIdHex,
+                  chainName: targetChain.name,
+                  nativeCurrency: { name: targetChain.nativeCurrency, symbol: targetChain.nativeCurrency, decimals: 18 },
+                  rpcUrls: [targetChain.rpcUrl],
+                  blockExplorerUrls: [targetChain.explorerUrl],
+                }],
+              })
+            } catch (addErr) {
+              console.error("[v0] Failed to add chain to wallet:", addErr)
+            }
+          }
+        }
+      }
+    }
+
+    setIsSwitchingNetwork(false)
+  }
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -186,9 +272,9 @@ export default function AppPage() {
         usdtContract,
         matrixAddress: matAddr,
         usdtAddress: usdAddr,
-      } = getContracts(signer, MAINNET_MATRIXAI_ADDRESS, MAINNET_USDT_ADDRESS)
+      } = getContractsForChain(signer, activeChain)
 
-      console.log("[v0] Using contract addresses:", { matrixAddr: matAddr, usdtAddr: usdAddr })
+      console.log("[v0] Chain:", activeChain.name, "| Contract:", matAddr, "| USDT:", usdAddr)
 
       setMatrixAddress(matAddr)
       setUsdtAddress(usdAddr)
@@ -197,7 +283,7 @@ export default function AppPage() {
       
       // Wrap refreshUser in error handling
       try {
-        await refreshUser(matrixContract, usdtContract, addr)
+        await refreshUser(matrixContract, usdtContract, addr, activeChain.usdtDecimals)
       } catch (refreshError) {
         console.error("[v0] Failed to refresh user data on connection:", refreshError)
         setError("Connected but failed to load data. Please refresh the page.")
@@ -457,13 +543,13 @@ export default function AppPage() {
     try {
       await window.ethereum.request({
         method: "wallet_switchEthereumChain",
-        params: [{ chainId: `0x${MAINNET_CHAIN_ID.toString(16)}` }],
+        params: [{ chainId: activeChain.chainIdHex }],
       })
       setShowNetworkWarning(false)
       window.location.reload()
     } catch (e: any) {
       console.error("[v0] Network switch error:", e)
-      setError("Failed to switch network. Please switch manually to BSC Mainnet.")
+      setError(`Failed to switch network. Please switch manually to ${activeChain.name}.`)
     }
   }
 
@@ -479,21 +565,21 @@ export default function AppPage() {
         botPrice = await matrixContract.botPrice()
       } catch {
         console.log("[v0] Could not fetch botPrice during validation")
-        botPrice = ethers.parseUnits("0.1", 18)
+        botPrice = ethers.parseUnits("0.1", activeChain.usdtDecimals)
       }
 
       try {
         minDeposit = await matrixContract.minDeposit()
       } catch {
         console.log("[v0] Could not fetch minDeposit during validation")
-        minDeposit = ethers.parseUnits("100", 18)
+        minDeposit = ethers.parseUnits("100", activeChain.usdtDecimals)
       }
 
       try {
         totalStaked = await matrixContract.totalStaked()
       } catch {
         console.log("[v0] Could not fetch totalStaked during validation")
-        totalStaked = ethers.parseUnits("0", 18)
+        totalStaked = ethers.parseUnits("0", activeChain.usdtDecimals)
       }
 
       try {
@@ -511,19 +597,19 @@ export default function AppPage() {
 
       setContractValidationError(null)
 
-      await refreshUser(matrixContract, usdtContract, userAddr)
+      await refreshUser(matrixContract, usdtContract, userAddr, activeChain.usdtDecimals)
 
       return true
     } catch (e: any) {
       console.error("[v0] Contract validation failed:", e)
-      const errorMsg = `Contract validation failed at ${contractAddr}. The contract may not be deployed on BSC Mainnet or has a different ABI. Error: ${e.message}`
+      const errorMsg = `Contract validation failed at ${contractAddr}. The contract may not be deployed on ${activeChain.name} or has a different ABI. Error: ${e.message}`
       setContractValidationError(errorMsg)
       setError(errorMsg)
       return false
     }
   }
 
-  async function refreshUser(mat: any, usdtContract: any, addr: string) {
+  async function refreshUser(mat: any, usdtContract: any, addr: string, decimals = 18) {
     try {
       console.log("[v0] refreshUser called for address:", addr)
 
@@ -569,7 +655,7 @@ export default function AppPage() {
       const platformTotalStaked = await mat.totalStaked()
 
       setDailyYield((Number(dailyRate) / 100).toFixed(2))
-      setTotalStaked(fromUnits(platformTotalStaked))
+      setTotalStaked(fromUnits(platformTotalStaked, decimals))
       console.log("[v0] Platform total staked:", ethers.formatUnits(platformTotalStaked, 18), "USDT")
 
       if (isOwner) {
@@ -597,7 +683,7 @@ export default function AppPage() {
       console.log("  - Bot access (type):", typeof hasBot)
       console.log("  - Bot access (boolean check):", Boolean(hasBot))
 
-      setWalletBalance(fromUnits(usdtBalance))
+      setWalletBalance(fromUnits(usdtBalance, decimals))
       setReferralCount(Number(refCount))
       setUserReferralCode(userRefCode)
       setHasFreeBot(Boolean(hasBot))
@@ -622,9 +708,9 @@ export default function AppPage() {
       const hasBotAccess = isOwner ? true : Boolean(hasBot)
 
       const newUserInfo = {
-        stakeAmount: fromUnits(balance),
+        stakeAmount: fromUnits(balance, decimals),
         withdrawableStakeProfit: accruedProfit,
-        pendingReferral: fromUnits(refPending),
+        pendingReferral: fromUnits(refPending, decimals),
         lockEnd: lockEnd,
         botAccess: hasBotAccess,
       }
@@ -797,7 +883,7 @@ export default function AppPage() {
       console.log("[v0] Deposit - Contract address:", await matrix.getAddress())
       console.log("[v0] Deposit - Amount:", depositAmount, "USDT")
 
-      const amt = ethers.parseUnits(String(depositAmount), 18)
+      const amt = ethers.parseUnits(String(depositAmount), USDT_DECIMALS)
       console.log("[v0] Deposit - Amount in wei:", amt.toString())
 
       const balance = await usdt.balanceOf(account)
@@ -816,9 +902,7 @@ export default function AppPage() {
       setStatus("Depositing...")
       await tx.wait()
       setStatus("Deposit successful")
-      await refreshUser(matrix, usdt, account!) // Pass usdt contract
-    } catch (e: any) {
-      console.error("[v0] Deposit error:", e)
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
       setError(e.message || String(e))
     }
   }
@@ -855,7 +939,7 @@ export default function AppPage() {
       setStatus("AI Node activated successfully!")
       setShowWhatsAppPrompt(true)
       setTimeout(() => setShowWhatsAppPrompt(false), 10000)
-      await refreshUser(matrix, usdt, account!) // Pass usdt contract
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
     } catch (e: any) {
       console.error("[v0] AI Node activation error:", e)
       setError(e.message || String(e))
@@ -871,7 +955,7 @@ export default function AppPage() {
       setStatus("Claiming...")
       await tx.wait()
       setStatus("Claimed")
-      await refreshUser(matrix, usdt, account!) // Pass usdt contract
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -885,7 +969,7 @@ export default function AppPage() {
       setStatus("Claiming referral...")
       await tx.wait()
       setStatus("Referral claimed")
-      await refreshUser(matrix, usdt, account!) // Pass usdt contract
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -973,7 +1057,7 @@ export default function AppPage() {
 
       if (account && freeBotAddress.toLowerCase() === account.toLowerCase()) {
         console.log("[v0] Refreshing current user data after receiving free bot")
-        await refreshUser(matrix, usdt, account) // Pass usdt contract
+        await refreshUser(matrix, usdt, account, USDT_DECIMALS) // Pass usdt contract
       }
 
       setHasFreeBot(true)
@@ -1010,13 +1094,13 @@ export default function AppPage() {
         setError("Please enter a valid amount")
         return
       }
-      const amt = ethers.parseUnits(String(withdrawAmount), 18)
+      const amt = ethers.parseUnits(String(withdrawAmount), USDT_DECIMALS)
       const tx = await matrix.withdrawStake(amt)
       setStatus("Withdrawing stake...")
       await tx.wait()
       setStatus("Stake withdrawn successfully!")
       setWithdrawAmount("")
-      await refreshUser(matrix, usdt, account!) // Pass usdt contract
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -1066,7 +1150,7 @@ export default function AppPage() {
       console.log("[v0] Transaction confirmed!")
 
       setStatus("Referral code generated! Refreshing data...")
-      await refreshUser(matrix, usdt, account!)
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
 
       setStatus("✓ Referral code generated successfully!")
       setTimeout(() => setStatus(""), 3000)
@@ -1092,7 +1176,7 @@ export default function AppPage() {
         setError("Please enter a valid recipient address")
         return
       }
-      const amt = ethers.parseUnits(String(investAmount), 18)
+      const amt = ethers.parseUnits(String(investAmount), USDT_DECIMALS)
       setStatus("Withdrawing for investment...")
       const tx = await matrix.withdrawForInvestment(amt, investRecipient)
       await tx.wait()
@@ -1113,7 +1197,7 @@ export default function AppPage() {
         setError("Please enter a valid amount")
         return
       }
-      const amt = ethers.parseUnits(String(returnAmount), 18)
+      const amt = ethers.parseUnits(String(returnAmount), USDT_DECIMALS)
 
       // Approve USDT first
       await approveIfNeeded(amt)
@@ -1133,8 +1217,55 @@ export default function AppPage() {
     <div className="relative min-h-screen">
       <div className="matrix-rain" />
       <div className="matrix-overlay" />
+
+      {/* ── Base Chain: Contract Not Yet Deployed ──────────────────────────────
+           This overlay is shown when the user selects Base but the contract
+           address is still the zero address. Remove this block and set
+           BASE_CHAIN.isLive = true in lib/chains.ts once you deploy on Base.
+      */}
+      {selectedChainId === BASE_CHAIN.chainId && !BASE_CHAIN.isLive && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md">
+          <div className="max-w-md w-full mx-4 bg-gray-900 border-2 rounded-2xl p-8 text-center shadow-2xl"
+            style={{ borderColor: BASE_CHAIN.color + "66" }}>
+            <div
+              className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"
+              style={{ backgroundColor: BASE_CHAIN.color + "22", border: `2px solid ${BASE_CHAIN.color}66` }}
+            >
+              <span className="text-3xl font-black" style={{ color: BASE_CHAIN.color }}>B</span>
+            </div>
+            <h2 className="text-2xl font-bold text-white mb-2">Base Network</h2>
+            <p className="text-gray-400 mb-6 leading-relaxed">
+              The RAVO staking contract is being deployed on Base. Your BNB Smart Chain funds and positions are completely safe and unaffected.
+            </p>
+            <div className="bg-gray-800/60 rounded-xl p-4 mb-6 text-left space-y-2">
+              <div className="flex items-center gap-2 text-sm">
+                <span className="w-2 h-2 rounded-full bg-green-500" />
+                <span className="text-gray-300">BNB Smart Chain — Live & Active</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm">
+                <span className="w-2 h-2 rounded-full bg-yellow-500 animate-pulse" />
+                <span className="text-gray-300">Base Network — Deploying Soon</span>
+              </div>
+            </div>
+            <button
+              onClick={() => handleChainSwitch(BNB_CHAIN.chainId)}
+              className="w-full py-3 rounded-xl font-semibold text-white transition-all hover:opacity-90"
+              style={{ backgroundColor: BNB_CHAIN.color + "cc" }}
+            >
+              Switch Back to BNB Chain
+            </button>
+          </div>
+        </div>
+      )}
       <div className="relative z-10">
-        <Header account={account} connect={connect} disconnect={() => setAccount(null)} />
+        <Header
+          account={account}
+          connect={connect}
+          disconnect={() => setAccount(null)}
+          activeChainId={selectedChainId}
+          onChainSwitch={handleChainSwitch}
+          isSwitchingNetwork={isSwitchingNetwork}
+        />
 
         <div className="max-w-5xl mx-auto px-6 pt-4">
           {isAdmin && (
@@ -1153,7 +1284,7 @@ export default function AppPage() {
                 </div>
                 <div>
                   <span className="text-gray-400">Chain ID:</span>
-                  <div className="text-blue-300">{currentChainId || MAINNET_CHAIN_ID} (BSC Mainnet)</div>
+                  <div className="text-blue-300">{currentChainId || activeChain.chainId} ({activeChain.name})</div>
                 </div>
               </div>
             </div>
@@ -1168,9 +1299,7 @@ export default function AppPage() {
                 Autonomous Staking and Money Market
               </h1>
               <p className="text-xs sm:text-sm text-gray-300 max-w-3xl mx-auto leading-relaxed">
-                {
-                  "Stake BEP20 USDT, let AI backed strategies and real world money market allocations work for you. Earn daily yields, enjoy transparent on chain accounting, and participate in community rewards."
-                }
+                {`Stake ${activeChain.shortName === "Base" ? "Base" : "BEP20"} USDT on ${activeChain.name}, let AI backed strategies and real world money market allocations work for you. Earn daily yields, enjoy transparent on chain accounting, and participate in community rewards.`}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 mt-4">
                 <div className="bg-gray-900/40 border border-emerald-500/30 rounded-lg p-2 sm:p-3">
@@ -1236,13 +1365,13 @@ export default function AppPage() {
               <p className="text-gray-300 mb-4">
                 {"You're connected to Chain ID: "}
                 {currentChainId}
-                {". This app requires BSC Mainnet (Chain ID: 56)."}
+                {`. This app requires ${activeChain.name} (Chain ID: ${activeChain.chainId}).`}
               </p>
               <button
                 onClick={switchNetwork}
                 className="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg transition-all"
               >
-                Switch to BSC Network
+                {`Switch to ${activeChain.name}`}
               </button>
             </div>
           ) : (
@@ -1386,7 +1515,7 @@ export default function AppPage() {
                     {/* Node Activity Monitor - Shows when node is active */}
                     {userInfo.botAccess && (
                       <a
-                        href="https://bscscan.com/txs"
+                        href={`${activeChain.explorerUrl}/txs`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="block bg-gray-950 border border-green-500/30 rounded-lg p-3 sm:p-4 hover:border-green-500/60 transition-all cursor-pointer group"
@@ -1397,7 +1526,7 @@ export default function AppPage() {
                             <span className="text-xs sm:text-sm font-bold text-green-400">Node Activity Monitor</span>
                           </div>
                           <span className="text-xs text-gray-500 group-hover:text-green-400 transition-colors">
-                            Click to view on BSCScan →
+                            {`Click to view on ${activeChain.explorerName} →`}
                           </span>
                         </div>
                         <div className="font-mono text-xs overflow-hidden rounded bg-black/50 p-2 h-32 relative">
@@ -1818,7 +1947,7 @@ export default function AppPage() {
                       <button
                         onClick={async () => {
                           try {
-                            const amt = ethers.parseUnits(newBotPrice, 18)
+                            const amt = ethers.parseUnits(newBotPrice, USDT_DECIMALS)
                             const tx = await matrix.setBotPrice(amt)
                             setStatus("Setting node price...")
                             await tx.wait()
@@ -1847,7 +1976,7 @@ export default function AppPage() {
                       <button
                         onClick={async () => {
                           try {
-                            const amt = ethers.parseUnits(newMinDeposit, 18)
+                            const amt = ethers.parseUnits(newMinDeposit, USDT_DECIMALS)
                             const tx = await matrix.setMinDeposit(amt)
                             setStatus("Setting min deposit...")
                             await tx.wait()
