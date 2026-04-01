@@ -657,7 +657,18 @@ export default function AppPage() {
       const usdtBalance = await usdtContract.balanceOf(addr)
       const refCount = await mat.referralCount(addr)
       const userRefCode = await mat.referralCodeOf(addr)
+
+      // Fetch totalStaked for BNB (was missing — caused ReferenceError crash)
+      const platformTotalStaked = await mat.totalStaked()
+
+      // Fetch hasFreeBot / botAccess for BNB
       let hasBot = false
+      try {
+        const hasBotResult = await mat.hasFreeBot(addr)
+        hasBot = Boolean(hasBotResult)
+      } catch (botError) {
+        console.error("[v0] Error fetching hasFreeBot:", botError)
+      }
 
       setDailyYield((Number(dailyRate) / 100).toFixed(2))
       setTotalStaked(fromUnits(platformTotalStaked, decimals))
@@ -693,7 +704,7 @@ export default function AppPage() {
         const numerator = principal * BigInt(dailyRate) * BigInt(elapsed)
         const denominator = BigInt(10000) * BigInt(86400)
         const profit = numerator / denominator
-        accruedProfit = fromUnits(profit)
+        accruedProfit = fromUnits(profit, decimals)
       }
 
       const depositTimeNum = Number(depositTime)
