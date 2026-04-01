@@ -57,6 +57,7 @@ export default function AppPage() {
   const [isOwner, setIsOwner] = useState(false)
   // const [botCount, setBotCount] = useState(0)
   const [walletBalance, setWalletBalance] = useState("0")
+  const [nativeBalance, setNativeBalance] = useState("0")
   const [referralCount, setReferralCount] = useState(0)
   const [status, setStatus] = useState("")
   const [error, setError] = useState("")
@@ -143,6 +144,7 @@ export default function AppPage() {
     setMaxDeposit("0")
     setIsOwner(false)
     setWalletBalance("0")
+    setNativeBalance("0")
     setReferralCount(0)
     setUserReferralCode("")
     setTotalStaked("0")
@@ -664,6 +666,15 @@ export default function AppPage() {
         setUserReferralCode(addr)
 
         setWalletBalance(fromUnits(usdtBalance, decimals))
+
+        // Fetch native ETH balance (used for gas on Base)
+        try {
+          const nativeBal = await usdtContract.runner.provider.getBalance(addr)
+          setNativeBalance(ethers.formatEther(nativeBal))
+        } catch {
+          setNativeBalance("0")
+        }
+
         setTotalStaked(fromUnits(platformTotalStaked, decimals))
         // dailyROI is in basis points (e.g. 170 = 1.70%)
         setDailyYield((Number(dailyROIRaw) / 100).toFixed(2))
@@ -731,6 +742,15 @@ export default function AppPage() {
       }
 
       setWalletBalance(fromUnits(usdtBalance, decimals))
+
+      // Fetch native BNB balance (used for gas on BNB chain)
+      try {
+        const nativeBal = await usdtContract.runner.provider.getBalance(addr)
+        setNativeBalance(ethers.formatEther(nativeBal))
+      } catch {
+        setNativeBalance("0")
+      }
+
       setReferralCount(Number(refCount))
       setUserReferralCode(userRefCode)
       setHasFreeBot(Boolean(hasBot))
@@ -1461,6 +1481,17 @@ export default function AppPage() {
                       <div className="text-lg sm:text-xl font-bold text-emerald-300">
                         {formatBalance(walletBalance)} USDT
                       </div>
+                      {/* Native gas balance — ETH on Base, BNB on BSC */}
+                      <div className="text-xs text-gray-500 mt-1">
+                        {parseFloat(nativeBalance).toFixed(4)} {activeChain.nativeCurrency}{" "}
+                        <span className="text-gray-600">(gas)</span>
+                      </div>
+                      {/* Warn if native balance is very low */}
+                      {parseFloat(nativeBalance) < 0.0005 && parseFloat(nativeBalance) >= 0 && (
+                        <div className="text-xs text-red-400 mt-1 font-medium">
+                          Low {activeChain.nativeCurrency} — transactions may fail. Add {activeChain.nativeCurrency} for gas fees.
+                        </div>
+                      )}
                     </div>
                     <div className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-3">
                       <div className="text-xs text-gray-400 mb-1">Staked Balance</div>
