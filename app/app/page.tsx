@@ -956,21 +956,48 @@ export default function AppPage() {
       setStatus("")
       const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
       const decimals = liveChain.usdtDecimals
-
       const amt = ethers.parseUnits(String(depositAmount), decimals)
-      const balance = await uc.balanceOf(account)
 
+      // ── Pre-flight checks using live on-chain state ──────────────────────────
+
+      // 1. USDT balance
+      const balance = await uc.balanceOf(account)
       if (BigInt(balance) < BigInt(amt)) {
         throw new Error(
-          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, decimals)} USDT but trying to deposit ${depositAmount} USDT`,
+          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, decimals)} USDT but tried to deposit ${depositAmount} USDT.`,
         )
       }
 
-      if (Number(maxDeposit) > 0 && Number(depositAmount) > Number(maxDeposit)) {
-        throw new Error(`Deposit exceeds maximum allowed amount of ${formatBalance(maxDeposit)} USDT`)
+      // 2. Bot must be active — deposit() reverts silently if not
+      if (liveChain.chainId === BASE_CHAIN.chainId) {
+        const userState = await mc.users(account)
+        if (!userState.botActive) {
+          throw new Error(
+            "You must activate an AI Node before depositing. Please purchase an AI Node first.",
+          )
+        }
+        if (userState.withdrawalPaused) {
+          throw new Error("Your account withdrawals are currently paused. Contact support.")
+        }
       }
 
-      // Approve exact amount — Base USDT requires reset to 0 first
+      // 3. minDeposit — read live from contract, not stale React state
+      const [onChainMin, onChainMax] = await Promise.all([
+        mc.minDeposit().catch(() => BigInt(0)),
+        mc.maxDeposit ? mc.maxDeposit().catch(() => BigInt(0)) : Promise.resolve(BigInt(0)),
+      ])
+      if (BigInt(onChainMin) > BigInt(0) && BigInt(amt) < BigInt(onChainMin)) {
+        throw new Error(
+          `Amount too low. Minimum deposit is ${ethers.formatUnits(onChainMin, decimals)} USDT.`,
+        )
+      }
+      if (BigInt(onChainMax) > BigInt(0) && BigInt(amt) > BigInt(onChainMax)) {
+        throw new Error(
+          `Amount too high. Maximum deposit is ${ethers.formatUnits(onChainMax, decimals)} USDT.`,
+        )
+      }
+
+      // ── Approve ──────────────────────────────────────────────────────────────
       const allowance = await uc.allowance(account, liveChain.contractAddress)
       if (BigInt(allowance) < BigInt(amt)) {
         setStatus("Step 1/2: Approving USDT... (confirm in wallet)")
@@ -983,14 +1010,21 @@ export default function AppPage() {
         setStatus("Approval confirmed. Depositing...")
       }
 
+      // ── Deposit ──────────────────────────────────────────────────────────────
+      setStatus("Step 2/2: Depositing... (confirm in wallet)")
       const tx = await mc.deposit(amt)
-      setStatus("Depositing...")
+      setStatus("Waiting for confirmation...")
       const receipt = await tx.wait()
       setTxHash(receipt.hash)
       setStatus("Deposit successful")
       await refreshUser(mc, uc, account!, decimals)
     } catch (e: any) {
-      setError(e.message || String(e))
+      // Surface a clean message — strip the raw ethers internals
+      const raw: string = e.message || String(e)
+      const clean = raw.includes("estimateGas")
+        ? "Transaction would fail on-chain. Check you have an active AI Node and your deposit amount meets the minimum."
+        : raw
+      setError(clean)
       setStatus("")
     }
   }
@@ -1002,16 +1036,24 @@ export default function AppPage() {
       const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
       const decimals = liveChain.usdtDecimals
 
+      // ── Pre-flight: bot must NOT already be active ────────────────────────
+      if (liveChain.chainId === BASE_CHAIN.chainId) {
+        const userState = await mc.users(account)
+        if (userState.botActive) {
+          throw new Error("Your AI Node is already active. You cannot purchase it again.")
+        }
+      }
+
       const price = await mc.botPrice()
       const balance = await uc.balanceOf(account)
 
       if (BigInt(balance) < BigInt(price)) {
         throw new Error(
-          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, decimals)} USDT but need ${ethers.formatUnits(price, decimals)} USDT`,
+          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, decimals)} USDT but need ${ethers.formatUnits(price, decimals)} USDT.`,
         )
       }
 
-      // Approve exact bot price — Base USDT requires reset to 0 first
+      // ── Approve ──────────────────────────────────────────────────────────
       const allowance = await uc.allowance(account, liveChain.contractAddress)
       if (BigInt(allowance) < BigInt(price)) {
         setStatus("Step 1/2: Approving USDT... (confirm in wallet)")
@@ -1028,14 +1070,12 @@ export default function AppPage() {
 
       let tx
       if (liveChain.chainId === BASE_CHAIN.chainId) {
-        // Base: buyBot(address referrer)
         const referrerAddress =
           referralCode && ethers.isAddress(referralCode)
             ? referralCode
             : "0x0000000000000000000000000000000000000000"
         tx = await mc.buyBot(referrerAddress)
       } else {
-        // BNB: buyBot(string refCode)
         tx = await mc.buyBot(referralCode || "")
       }
 
@@ -1047,7 +1087,11 @@ export default function AppPage() {
       setTimeout(() => setShowWhatsAppPrompt(false), 10000)
       await refreshUser(mc, uc, account!, decimals)
     } catch (e: any) {
-      setError(e.message || String(e))
+      const raw: string = e.message || String(e)
+      const clean = raw.includes("estimateGas")
+        ? "Transaction would fail. Your AI Node may already be active, or your USDT balance is insufficient."
+        : raw
+      setError(clean)
       setStatus("")
     }
   }
@@ -1056,15 +1100,26 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
+
+      // Pre-flight: check pending profit is non-zero before sending tx
+      const pending = await mc.pendingProfit(account).catch(() => BigInt(0))
+      if (BigInt(pending) === BigInt(0)) {
+        throw new Error("No profit available to claim yet.")
+      }
+
       const tx = await mc.claimProfit()
       setStatus("Claiming...")
       const receipt = await tx.wait()
       setTxHash(receipt.hash)
       setStatus("Claimed successfully")
-      await refreshUser(mc, uc, account!, USDT_DECIMALS)
+      await refreshUser(mc, uc, account!, liveChain.usdtDecimals)
     } catch (e: any) {
-      setError(e.message || String(e))
+      const raw: string = e.message || String(e)
+      const clean = raw.includes("estimateGas")
+        ? "Nothing to claim yet, or withdrawals are currently paused."
+        : raw
+      setError(clean)
     }
   }
 
@@ -1072,13 +1127,30 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
+
+      // Pre-flight: check referral balance before sending tx
+      const refBal = liveChain.chainId === BASE_CHAIN.chainId
+        ? (await mc.users(account).catch(() => null))?.referralBalance ?? BigInt(0)
+        : await mc.referralPending(account).catch(() => BigInt(0))
+      if (BigInt(refBal) === BigInt(0)) {
+        throw new Error("No referral earnings available to claim yet.")
+      }
+
       const tx = await mc.claimReferral()
       setStatus("Claiming referral...")
       const receipt = await tx.wait()
       setTxHash(receipt.hash)
       setStatus("Referral claimed successfully")
-      await refreshUser(mc, uc, account!, USDT_DECIMALS)
+      await refreshUser(mc, uc, account!, liveChain.usdtDecimals)
+    } catch (e: any) {
+      const raw: string = e.message || String(e)
+      const clean = raw.includes("estimateGas")
+        ? "No referral earnings to claim, or withdrawals are paused."
+        : raw
+      setError(clean)
+    }
+  }
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -1168,13 +1240,13 @@ export default function AppPage() {
         setError("Please enter a valid address")
         return
       }
-      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
       setStatus("Giving free bot...")
       const tx = await mc.giveFreeBot(freeBotAddress)
       await tx.wait()
       setStatus("Free bot given successfully!")
       if (account && freeBotAddress.toLowerCase() === account.toLowerCase()) {
-        await refreshUser(mc, uc, account, USDT_DECIMALS)
+        await refreshUser(mc, uc, account, liveChain.usdtDecimals)
       }
 
       setHasFreeBot(true)
@@ -1217,15 +1289,15 @@ export default function AppPage() {
         setError("Please enter a valid amount")
         return
       }
-      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
-      const amt = ethers.parseUnits(String(withdrawAmount), USDT_DECIMALS)
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
+      const amt = ethers.parseUnits(String(withdrawAmount), liveChain.usdtDecimals)
       const tx = await mc.withdrawStake(amt)
       setStatus("Withdrawing stake...")
       const receipt = await tx.wait()
       setTxHash(receipt.hash)
       setStatus("Stake withdrawn successfully!")
       setWithdrawAmount("")
-      await refreshUser(mc, uc, account!, USDT_DECIMALS)
+      await refreshUser(mc, uc, account!, liveChain.usdtDecimals)
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -1276,7 +1348,7 @@ export default function AppPage() {
       setStatus("Generating your referral code...")
 
       console.log("[v0] Starting referral code generation...")
-      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
       const tx = await mc.buyBot("")
       console.log("[v0] Transaction sent, waiting for confirmation...")
 
@@ -1284,7 +1356,7 @@ export default function AppPage() {
       console.log("[v0] Transaction confirmed!")
 
       setStatus("Referral code generated! Refreshing data...")
-      await refreshUser(mc, uc, account!, USDT_DECIMALS)
+      await refreshUser(mc, uc, account!, liveChain.usdtDecimals)
       setStatus("Referral code generated successfully!")
       setTimeout(() => setStatus(""), 3000)
     } catch (e: any) {
@@ -1307,8 +1379,8 @@ export default function AppPage() {
         setError("Please enter a valid recipient address")
         return
       }
-      const { matrixContract: mc } = await getFreshContracts()
-      const amt = ethers.parseUnits(String(investAmount), USDT_DECIMALS)
+      const { matrixContract: mc, liveChain } = await getFreshContracts()
+      const amt = ethers.parseUnits(String(investAmount), liveChain.usdtDecimals)
       setStatus("Withdrawing for investment...")
       const tx = await mc.withdrawForInvestment(amt, investRecipient)
       await tx.wait()
