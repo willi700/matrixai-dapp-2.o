@@ -928,44 +928,55 @@ export default function AppPage() {
    * Build a fresh signer-backed contract pair from window.ethereum.
    * Always call this at the start of any write transaction — never read
    * from the stale `matrix`/`usdt` React state which may lag behind.
+   *
+   * IMPORTANT: reads chainId live from window.ethereum so the correct chain
+   * config and ABI are always used, regardless of React closure staleness.
    */
   async function getFreshContracts() {
     if (!window.ethereum) throw new Error("No wallet detected")
     const provider = new ethers.BrowserProvider(window.ethereum)
     const signer = await provider.getSigner()
-    const { matrixContract, usdtContract } = getContractsForChain(signer, activeChain)
-    return { matrixContract, usdtContract, provider }
+
+    // Read the actual connected chainId from the wallet — NOT from React state
+    // which may be stale inside closures.
+    const network = await provider.getNetwork()
+    const liveChainId = Number(network.chainId)
+    const { getChainConfig: _gcfg, BNB_CHAIN: _bnb } = await import("@/lib/chains")
+    const liveChain = _gcfg(liveChainId) ?? _bnb
+
+    const { matrixContract, usdtContract } = getContractsForChain(signer, liveChain)
+    return { matrixContract, usdtContract, provider, liveChain }
   }
 
   async function deposit() {
     try {
       setError("")
       setStatus("")
-      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
+      const decimals = liveChain.usdtDecimals
 
-      const amt = ethers.parseUnits(String(depositAmount), USDT_DECIMALS)
+      const amt = ethers.parseUnits(String(depositAmount), decimals)
       const balance = await uc.balanceOf(account)
 
       if (BigInt(balance) < BigInt(amt)) {
         throw new Error(
-          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, USDT_DECIMALS)} USDT but trying to deposit ${depositAmount} USDT`,
+          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, decimals)} USDT but trying to deposit ${depositAmount} USDT`,
         )
       }
 
-      // Enforce maxDeposit cap if set (Base chain)
       if (Number(maxDeposit) > 0 && Number(depositAmount) > Number(maxDeposit)) {
         throw new Error(`Deposit exceeds maximum allowed amount of ${formatBalance(maxDeposit)} USDT`)
       }
 
       // Approve exact amount — Base USDT requires reset to 0 first
-      const allowance = await uc.allowance(account, activeChain.contractAddress)
+      const allowance = await uc.allowance(account, liveChain.contractAddress)
       if (BigInt(allowance) < BigInt(amt)) {
         setStatus("Step 1/2: Approving USDT... (confirm in wallet)")
         if (BigInt(allowance) > BigInt(0)) {
-          const reset = await uc.approve(activeChain.contractAddress, 0)
+          const reset = await uc.approve(liveChain.contractAddress, 0)
           await reset.wait()
         }
-        const approveTx = await uc.approve(activeChain.contractAddress, amt)
+        const approveTx = await uc.approve(liveChain.contractAddress, amt)
         await approveTx.wait()
         setStatus("Approval confirmed. Depositing...")
       }
@@ -974,7 +985,7 @@ export default function AppPage() {
       setStatus("Depositing...")
       await tx.wait()
       setStatus("Deposit successful")
-      await refreshUser(mc, uc, account!, USDT_DECIMALS)
+      await refreshUser(mc, uc, account!, decimals)
     } catch (e: any) {
       setError(e.message || String(e))
       setStatus("")
@@ -985,26 +996,27 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
+      const decimals = liveChain.usdtDecimals
 
       const price = await mc.botPrice()
       const balance = await uc.balanceOf(account)
 
       if (BigInt(balance) < BigInt(price)) {
         throw new Error(
-          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, USDT_DECIMALS)} USDT but need ${ethers.formatUnits(price, USDT_DECIMALS)} USDT`,
+          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, decimals)} USDT but need ${ethers.formatUnits(price, decimals)} USDT`,
         )
       }
 
       // Approve exact bot price — Base USDT requires reset to 0 first
-      const allowance = await uc.allowance(account, activeChain.contractAddress)
+      const allowance = await uc.allowance(account, liveChain.contractAddress)
       if (BigInt(allowance) < BigInt(price)) {
         setStatus("Step 1/2: Approving USDT... (confirm in wallet)")
         if (BigInt(allowance) > BigInt(0)) {
-          const reset = await uc.approve(activeChain.contractAddress, 0)
+          const reset = await uc.approve(liveChain.contractAddress, 0)
           await reset.wait()
         }
-        const approveTx = await uc.approve(activeChain.contractAddress, price)
+        const approveTx = await uc.approve(liveChain.contractAddress, price)
         await approveTx.wait()
         setStatus("Approval confirmed. Activating AI Node...")
       }
@@ -1012,13 +1024,15 @@ export default function AppPage() {
       setStatus("Step 2/2: Activating AI Node... (confirm in wallet)")
 
       let tx
-      if (selectedChainId === BASE_CHAIN.chainId) {
+      if (liveChain.chainId === BASE_CHAIN.chainId) {
+        // Base: buyBot(address referrer)
         const referrerAddress =
           referralCode && ethers.isAddress(referralCode)
             ? referralCode
             : "0x0000000000000000000000000000000000000000"
         tx = await mc.buyBot(referrerAddress)
       } else {
+        // BNB: buyBot(string refCode)
         tx = await mc.buyBot(referralCode || "")
       }
 
@@ -1027,7 +1041,7 @@ export default function AppPage() {
       setStatus("AI Node activated successfully!")
       setShowWhatsAppPrompt(true)
       setTimeout(() => setShowWhatsAppPrompt(false), 10000)
-      await refreshUser(mc, uc, account!, USDT_DECIMALS)
+      await refreshUser(mc, uc, account!, decimals)
     } catch (e: any) {
       setError(e.message || String(e))
       setStatus("")
@@ -1308,16 +1322,16 @@ export default function AppPage() {
         setError("Please enter a valid amount")
         return
       }
-      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
-      const amt = ethers.parseUnits(String(returnAmount), USDT_DECIMALS)
-      const allowance = await uc.allowance(account, activeChain.contractAddress)
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
+      const amt = ethers.parseUnits(String(returnAmount), liveChain.usdtDecimals)
+      const allowance = await uc.allowance(account, liveChain.contractAddress)
       if (BigInt(allowance) < BigInt(amt)) {
         setStatus("Approving USDT...")
         if (BigInt(allowance) > BigInt(0)) {
-          const reset = await uc.approve(activeChain.contractAddress, 0)
+          const reset = await uc.approve(liveChain.contractAddress, 0)
           await reset.wait()
         }
-        const approveTx = await uc.approve(activeChain.contractAddress, amt)
+        const approveTx = await uc.approve(liveChain.contractAddress, amt)
         await approveTx.wait()
       }
       setStatus("Returning investment funds...")
@@ -1724,7 +1738,7 @@ export default function AppPage() {
 
                     {/* Claim Profit Section */}
                     <div className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-3 sm:p-4">
-                      <h3 className="text-base sm:text-lg font-bold text-blue-300 mb-2 sm:mb-3">{"💎 Claim Profit"}</h3>
+                      <h3 className="text-base sm:text-lg font-bold text-blue-300 mb-2 sm:mb-3">{"��� Claim Profit"}</h3>
                       <div className="space-y-2 sm:space-y-3">
                         <div className="bg-blue-900/20 border border-blue-500/20 rounded p-2 sm:p-3">
                           <div className="text-xs sm:text-sm text-gray-400">Available Profit</div>
