@@ -53,6 +53,7 @@ export default function AppPage() {
   })
   const [botPrice, setBotPrice] = useState("0")
   const [minDeposit, setMinDeposit] = useState("0")
+  const [maxDeposit, setMaxDeposit] = useState("0")
   const [isOwner, setIsOwner] = useState(false)
   // const [botCount, setBotCount] = useState(0)
   const [walletBalance, setWalletBalance] = useState("0")
@@ -139,6 +140,7 @@ export default function AppPage() {
     })
     setBotPrice("0")
     setMinDeposit("0")
+    setMaxDeposit("0")
     setIsOwner(false)
     setWalletBalance("0")
     setReferralCount(0)
@@ -581,7 +583,7 @@ export default function AppPage() {
       console.log("[v0] Contract address:", contractAddr)
 
       // Test critical view functions with individual error handling
-      let botPrice, minDeposit, totalStaked, paused
+      let botPrice, minDeposit, maxDeposit, totalStaked, paused
       
       try {
         botPrice = await matrixContract.botPrice()
@@ -595,6 +597,15 @@ export default function AppPage() {
       } catch {
         console.log("[v0] Could not fetch minDeposit during validation")
         minDeposit = ethers.parseUnits("100", activeChain.usdtDecimals)
+      }
+
+      try {
+        maxDeposit = await matrixContract.maxDeposit()
+        setMaxDeposit(fromUnits(maxDeposit, activeChain.usdtDecimals))
+      } catch {
+        // maxDeposit only exists on Base — silently skip on BNB
+        maxDeposit = BigInt(0)
+        setMaxDeposit("0")
       }
 
       try {
@@ -895,6 +906,11 @@ export default function AppPage() {
         throw new Error(
           `Insufficient USDT balance. You have ${ethers.formatUnits(balance, USDT_DECIMALS)} USDT but trying to deposit ${depositAmount} USDT`,
         )
+      }
+
+      // Enforce maxDeposit cap if set (Base chain)
+      if (Number(maxDeposit) > 0 && Number(depositAmount) > Number(maxDeposit)) {
+        throw new Error(`Deposit exceeds maximum allowed amount of ${formatBalance(maxDeposit)} USDT`)
       }
 
       await approveIfNeeded(amt)
@@ -1583,7 +1599,7 @@ export default function AppPage() {
                       <div className="space-y-2 sm:space-y-3">
                         <div>
                           <label className="block text-xs text-gray-400 mb-1">
-                            Amount (Min: {formatBalance(minDeposit)} USDT)
+                            Amount (Min: {formatBalance(minDeposit)} USDT{Number(maxDeposit) > 0 ? ` / Max: ${formatBalance(maxDeposit)} USDT` : ""})
                           </label>
                           <input
                             type="number"
@@ -2023,6 +2039,45 @@ export default function AppPage() {
                         Update Min Deposit
                       </button>
                     </div>
+
+                    {/* Set Max Deposit — Base chain only (MatrixAIV2 has setMaxDeposit) */}
+                    {selectedChainId === BASE_CHAIN.chainId && (
+                    <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">
+                        Set Max Deposit
+                        {Number(maxDeposit) > 0 && (
+                          <span className="ml-2 text-xs text-gray-400 font-normal">
+                            (Current: {formatBalance(maxDeposit)} USDT)
+                          </span>
+                        )}
+                      </h3>
+                      <input
+                        type="number"
+                        placeholder="Max deposit (USDT)"
+                        id="newMaxDepositInput"
+                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
+                      />
+                      <button
+                        onClick={async () => {
+                          try {
+                            const input = (document.getElementById("newMaxDepositInput") as HTMLInputElement)?.value
+                            if (!input) return
+                            const amt = ethers.parseUnits(input, USDT_DECIMALS)
+                            const tx = await matrix.setMaxDeposit(amt)
+                            setStatus("Setting max deposit...")
+                            await tx.wait()
+                            setStatus("Max deposit updated!")
+                            setMaxDeposit(input)
+                          } catch (e: any) {
+                            setError(e.message || String(e))
+                          }
+                        }}
+                        className="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded transition-all"
+                      >
+                        Update Max Deposit
+                      </button>
+                    </div>
+                    )}
 
                     <div className="space-y-3 sm:space-y-4">
                       <h3 className="text-sm sm:text-base font-semibold text-red-200">Withdraw for Investment</h3>
