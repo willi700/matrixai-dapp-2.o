@@ -799,16 +799,27 @@ export default function AppPage() {
   async function approveIfNeeded(amount: bigint) {
     try {
       const allowance = await usdt.allowance(account, matrixAddress)
-      if (BigInt(allowance) < BigInt(amount)) {
-        setStatus("Step 1/2: Approving USDT for Ravo...")
-        const tx = await usdt.approve(matrixAddress, ethers.MaxUint256)
-        await tx.wait()
-        setStatus("✓ Step 1 complete: Approval successful!")
-      } else {
-        console.log("[v0] Sufficient allowance, skipping approval")
+
+      if (BigInt(allowance) >= BigInt(amount)) {
+        // Already approved — skip
+        return
       }
+
+      setStatus("Step 1/2: Approving USDT... (confirm in wallet)")
+
+      // Some bridged USDT implementations (including Base USDT) require resetting
+      // allowance to 0 before setting a new value to prevent front-running attacks.
+      // Always reset to 0 first if there is any existing allowance.
+      if (BigInt(allowance) > BigInt(0)) {
+        const resetTx = await usdt.approve(matrixAddress, 0)
+        await resetTx.wait()
+      }
+
+      // Approve exact amount instead of MaxUint256 for compatibility with Base USDT
+      const approveTx = await usdt.approve(matrixAddress, amount)
+      await approveTx.wait()
+      setStatus("Step 1 complete: Approval successful!")
     } catch (err: any) {
-      console.error("[v0] approveIfNeeded error:", err)
       setError(err.message || String(err))
       throw err
     }
@@ -817,9 +828,17 @@ export default function AppPage() {
   async function fetchReferralDownline(matrixContract: any, userAddr: string) {
     try {
       setIsLoadingDownline(true)
-      console.log("[v0] Fetching referral downline for:", userAddr)
 
-      // Query BotPurchased events where referrer is the current user
+      // Base contract emits BotActivated(user) with no referrer arg indexed —
+      // referral tracking is on-chain via referralBalance only, not queryable by referrer.
+      // Skip event queries on Base to avoid filter errors.
+      if (selectedChainId === BASE_CHAIN.chainId) {
+        setReferralDownline([])
+        setIsLoadingDownline(false)
+        return
+      }
+
+      // BNB: query BotPurchased events where referrer is the current user
       const filter = matrixContract.filters.BotPurchased(null, userAddr)
       const events = await matrixContract.queryFilter(filter, 0, "latest")
 
@@ -841,7 +860,6 @@ export default function AppPage() {
         }
       }
 
-      console.log("[v0] Downline fetched:", downline.length, "referrals")
       setReferralDownline(downline)
     } catch (error) {
       console.error("[v0] Failed to fetch downline:", error)
