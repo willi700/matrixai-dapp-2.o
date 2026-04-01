@@ -309,25 +309,32 @@ export default function AppPage() {
         setError("Connected but failed to load data. Please refresh the page.")
       }
 
-      // Check if owner/admin — BNB contract exposes owner(), Base contract exposes admin()
+      // Check if owner/admin — BNB uses owner(), Base uses admin()
+      // Falls back to hardcoded adminAddress in chains.ts if contract calls fail.
       try {
         let adminAddress: string | null = null
 
         try {
-          // BNB: MatrixAIEnhanced uses Ownable — owner()
           adminAddress = await matrixContract.owner()
         } catch {
-          // Base: MatrixAIV2 uses a plain admin state variable — admin()
-          adminAddress = await matrixContract.admin()
+          try {
+            adminAddress = await matrixContract.admin()
+          } catch {
+            adminAddress = activeChain.adminAddress ?? null
+          }
         }
 
-        const isOwnerResult = adminAddress
-          ? adminAddress.toLowerCase() === addr.toLowerCase()
-          : false
+        // Also check against the known hardcoded admin as a safety net
+        const knownAdmin = activeChain.adminAddress ?? null
+        const isOwnerResult =
+          (adminAddress ? adminAddress.toLowerCase() === addr.toLowerCase() : false) ||
+          (knownAdmin ? knownAdmin.toLowerCase() === addr.toLowerCase() : false)
+
         setIsOwner(isOwnerResult)
       } catch (ownerError) {
-        console.log("[v0] Could not fetch admin/owner status:", ownerError)
-        setIsOwner(false)
+        // Final fallback: hardcoded admin address from chain config
+        const fallback = activeChain.adminAddress
+        setIsOwner(fallback ? fallback.toLowerCase() === addr.toLowerCase() : false)
       }
 
       // Load contract data with error handling for each call
