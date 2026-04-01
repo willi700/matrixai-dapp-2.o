@@ -356,22 +356,33 @@ export default function AppPage() {
         setMinDeposit("100")
       }
 
+      // paused() exists on BNB; Base uses withdrawalPaused (bool state var)
       try {
-        const paused = await matrixContract.paused()
-        setIsPaused(paused)
+        if (selectedChainId === BASE_CHAIN.chainId) {
+          const wp = await matrixContract.withdrawalPaused()
+          setIsPaused(Boolean(wp))
+        } else {
+          const paused = await matrixContract.paused()
+          setIsPaused(paused)
+        }
       } catch (error) {
         console.log("[v0] Could not fetch paused status, assuming not paused:", error)
         setIsPaused(false)
       }
 
-      // Load community pool BP and check if rewards are paused
-      try {
-        const communityPoolBasisPoints = await matrixContract.communityPoolBp()
-        setCommunityPoolBp(String(communityPoolBasisPoints))
-        setIsRewardsPaused(communityPoolBasisPoints === 0)
-      } catch (error) {
-        console.log("[v0] Could not fetch communityPoolBp, using default:", error)
-        setCommunityPoolBp("100")
+      // communityPoolBp only exists on BNB (MatrixAIEnhanced)
+      if (selectedChainId !== BASE_CHAIN.chainId) {
+        try {
+          const communityPoolBasisPoints = await matrixContract.communityPoolBp()
+          setCommunityPoolBp(String(communityPoolBasisPoints))
+          setIsRewardsPaused(communityPoolBasisPoints === 0)
+        } catch (error) {
+          console.log("[v0] Could not fetch communityPoolBp, using default:", error)
+          setCommunityPoolBp("100")
+          setIsRewardsPaused(false)
+        }
+      } else {
+        setCommunityPoolBp("0")
         setIsRewardsPaused(false)
       }
 
@@ -1060,7 +1071,11 @@ export default function AppPage() {
         setError("Please enter a valid address")
         return
       }
-
+      // hasFreeBot only exists on BNB
+      if (selectedChainId === BASE_CHAIN.chainId) {
+        setError("Free bot check is not available on Base chain")
+        return
+      }
       const result = await matrix.hasFreeBot(freeBotAddress)
       setHasFreeBot(result)
     } catch (e: any) {
@@ -1069,6 +1084,8 @@ export default function AppPage() {
   }
 
   async function giveFreeBotToUser() {
+    // giveFreeBot only exists on BNB (MatrixAIEnhanced)
+    if (selectedChainId === BASE_CHAIN.chainId) return
     try {
       setError("")
       setStatus("")
@@ -1098,11 +1115,18 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      if (!emergencyWithdrawAddress || !ethers.isAddress(emergencyWithdrawAddress)) {
-        setError("Please enter a valid address")
-        return
+      let tx
+      if (selectedChainId === BASE_CHAIN.chainId) {
+        // Base: emergencyWithdrawAll() takes no arguments
+        tx = await matrix.emergencyWithdrawAll()
+      } else {
+        // BNB: emergencyWithdrawAll(address to)
+        if (!emergencyWithdrawAddress || !ethers.isAddress(emergencyWithdrawAddress)) {
+          setError("Please enter a valid address")
+          return
+        }
+        tx = await matrix.emergencyWithdrawAll(emergencyWithdrawAddress)
       }
-      const tx = await matrix.emergencyWithdrawAll(emergencyWithdrawAddress)
       setStatus("Emergency withdrawing...")
       await tx.wait()
       setStatus("Emergency withdrawal complete!")
@@ -1891,7 +1915,8 @@ export default function AppPage() {
                 <div className="mt-8 bg-red-900/20 border border-red-500/30 rounded-lg p-6">
                   <h2 className="text-2xl font-bold text-red-300 mb-6">{"🔐 Admin Panel"}</h2>
 
-                  {/* Community Pool Balance and Admin Earnings Cards */}
+                  {/* Community Pool Balance and Admin Earnings — BNB only */}
+                  {selectedChainId !== BASE_CHAIN.chainId && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                     <div className="bg-gray-900/50 border border-purple-500/30 rounded-lg p-4">
                       <div className="text-sm text-gray-400 mb-1">Community Pool Balance</div>
@@ -1902,8 +1927,11 @@ export default function AppPage() {
                       <div className="text-2xl font-bold text-emerald-300">{formatBalance(adminEarnings)} USDT</div>
                     </div>
                   </div>
+                  )}
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                    {/* Give Free Bot — BNB only */}
+                    {selectedChainId !== BASE_CHAIN.chainId ? (
                     <div className="space-y-3 sm:space-y-4">
                       <h3 className="text-sm sm:text-base font-semibold text-red-200">Give Free AI Node</h3>
                       <input
@@ -1929,10 +1957,44 @@ export default function AppPage() {
                         <div
                           className={`p-2 rounded ${hasFreeBot ? "bg-green-900/30 text-green-300" : "bg-gray-800/30 text-gray-400"}`}
                         >
-                          {hasFreeBot ? "✓ Has free bot" : "✗ No free bot"}
+                          {hasFreeBot ? "Has free bot" : "No free bot"}
                         </div>
                       )}
                     </div>
+                    ) : (
+                    /* Base: pauseUser replaces giveFreeBot */
+                    <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Pause / Unpause User</h3>
+                      <input
+                        type="text"
+                        placeholder="User address"
+                        value={freeBotAddress}
+                        onChange={(e) => setFreeBotAddress(e.target.value)}
+                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
+                      />
+                      <button
+                        onClick={async () => {
+                          try {
+                            setError("")
+                            if (!freeBotAddress || !ethers.isAddress(freeBotAddress)) {
+                              setError("Please enter a valid address")
+                              return
+                            }
+                            const tx = await matrix.pauseUser(freeBotAddress)
+                            setStatus("Toggling user pause...")
+                            await tx.wait()
+                            setStatus("User pause toggled!")
+                            setFreeBotAddress("")
+                          } catch (e: any) {
+                            setError(e.message || String(e))
+                          }
+                        }}
+                        className="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded transition-all"
+                      >
+                        Pause User
+                      </button>
+                    </div>
+                    )}
 
                     <div className="space-y-3 sm:space-y-4">
                       <h3 className="text-sm sm:text-base font-semibold text-red-200">Adjust Daily Yield</h3>
@@ -1956,7 +2018,10 @@ export default function AppPage() {
                             if (isNaN(bp) || bp <= 0) throw new Error("Invalid yield rate")
 
                             setStatus(`Updating yield to ${newDailyYield}% (${bp} BP)...`)
-                            const tx = await matrix.setDailyRateBp(bp)
+                            // BNB uses setDailyRateBp; Base uses setDailyROI
+                            const tx = selectedChainId === BASE_CHAIN.chainId
+                              ? await matrix.setDailyROI(bp)
+                              : await matrix.setDailyRateBp(bp)
                             await tx.wait()
 
                             setDailyYield(newDailyYield)
@@ -2267,6 +2332,8 @@ export default function AppPage() {
 
                     <div className="space-y-3 sm:space-y-4">
                       <h3 className="text-sm sm:text-base font-semibold text-red-200">Emergency Withdraw</h3>
+                      {/* BNB requires a recipient address; Base sends to admin automatically */}
+                      {selectedChainId !== BASE_CHAIN.chainId && (
                       <input
                         type="text"
                         placeholder="Recipient address"
@@ -2274,6 +2341,7 @@ export default function AppPage() {
                         onChange={(e) => setEmergencyWithdrawAddress(e.target.value)}
                         className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
                       />
+                      )}
                       <button
                         onClick={emergencyWithdraw}
                         className="w-full bg-red-700 hover:bg-red-800 text-white py-2 rounded transition-all"
