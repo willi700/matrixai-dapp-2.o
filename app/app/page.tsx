@@ -667,9 +667,10 @@ export default function AppPage() {
 
         setWalletBalance(fromUnits(usdtBalance, decimals))
 
-        // Fetch native ETH balance (used for gas on Base)
+        // Fetch native ETH balance for gas using BrowserProvider directly
         try {
-          const nativeBal = await usdtContract.runner.provider.getBalance(addr)
+          const nativeProvider = new ethers.BrowserProvider(window.ethereum)
+          const nativeBal = await nativeProvider.getBalance(addr)
           setNativeBalance(ethers.formatEther(nativeBal))
         } catch {
           setNativeBalance("0")
@@ -743,9 +744,10 @@ export default function AppPage() {
 
       setWalletBalance(fromUnits(usdtBalance, decimals))
 
-      // Fetch native BNB balance (used for gas on BNB chain)
+      // Fetch native BNB balance for gas using BrowserProvider directly
       try {
-        const nativeBal = await usdtContract.runner.provider.getBalance(addr)
+        const nativeProvider = new ethers.BrowserProvider(window.ethereum)
+        const nativeBal = await nativeProvider.getBalance(addr)
         setNativeBalance(ethers.formatEther(nativeBal))
       } catch {
         setNativeBalance("0")
@@ -793,35 +795,6 @@ export default function AppPage() {
       fetchLeaderboard(mat, savedDividend)
     } catch (e) {
       console.error("[v0] refreshUser error:", e instanceof Error ? e.message : String(e))
-    }
-  }
-
-  async function approveIfNeeded(amount: bigint) {
-    try {
-      const allowance = await usdt.allowance(account, matrixAddress)
-
-      if (BigInt(allowance) >= BigInt(amount)) {
-        // Already approved — skip
-        return
-      }
-
-      setStatus("Step 1/2: Approving USDT... (confirm in wallet)")
-
-      // Some bridged USDT implementations (including Base USDT) require resetting
-      // allowance to 0 before setting a new value to prevent front-running attacks.
-      // Always reset to 0 first if there is any existing allowance.
-      if (BigInt(allowance) > BigInt(0)) {
-        const resetTx = await usdt.approve(matrixAddress, 0)
-        await resetTx.wait()
-      }
-
-      // Approve exact amount instead of MaxUint256 for compatibility with Base USDT
-      const approveTx = await usdt.approve(matrixAddress, amount)
-      await approveTx.wait()
-      setStatus("Step 1 complete: Approval successful!")
-    } catch (err: any) {
-      setError(err.message || String(err))
-      throw err
     }
   }
 
@@ -945,13 +918,27 @@ export default function AppPage() {
     }
   }
 
+  /**
+   * Build a fresh signer-backed contract pair from window.ethereum.
+   * Always call this at the start of any write transaction — never read
+   * from the stale `matrix`/`usdt` React state which may lag behind.
+   */
+  async function getFreshContracts() {
+    if (!window.ethereum) throw new Error("No wallet detected")
+    const provider = new ethers.BrowserProvider(window.ethereum)
+    const signer = await provider.getSigner()
+    const { matrixContract, usdtContract } = getContractsForChain(signer, activeChain)
+    return { matrixContract, usdtContract, provider }
+  }
+
   async function deposit() {
     try {
       setError("")
       setStatus("")
+      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
 
       const amt = ethers.parseUnits(String(depositAmount), USDT_DECIMALS)
-      const balance = await usdt.balanceOf(account)
+      const balance = await uc.balanceOf(account)
 
       if (BigInt(balance) < BigInt(amt)) {
         throw new Error(
@@ -964,13 +951,24 @@ export default function AppPage() {
         throw new Error(`Deposit exceeds maximum allowed amount of ${formatBalance(maxDeposit)} USDT`)
       }
 
-      await approveIfNeeded(amt)
+      // Approve exact amount — Base USDT requires reset to 0 first
+      const allowance = await uc.allowance(account, activeChain.contractAddress)
+      if (BigInt(allowance) < BigInt(amt)) {
+        setStatus("Step 1/2: Approving USDT... (confirm in wallet)")
+        if (BigInt(allowance) > BigInt(0)) {
+          const reset = await uc.approve(activeChain.contractAddress, 0)
+          await reset.wait()
+        }
+        const approveTx = await uc.approve(activeChain.contractAddress, amt)
+        await approveTx.wait()
+        setStatus("Approval confirmed. Depositing...")
+      }
 
-      const tx = await matrix.deposit(amt)
+      const tx = await mc.deposit(amt)
       setStatus("Depositing...")
       await tx.wait()
       setStatus("Deposit successful")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
+      await refreshUser(mc, uc, account!, USDT_DECIMALS)
     } catch (e: any) {
       setError(e.message || String(e))
       setStatus("")
@@ -981,9 +979,10 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
+      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
 
-      const price = await matrix.botPrice()
-      const balance = await usdt.balanceOf(account)
+      const price = await mc.botPrice()
+      const balance = await uc.balanceOf(account)
 
       if (BigInt(balance) < BigInt(price)) {
         throw new Error(
@@ -991,32 +990,39 @@ export default function AppPage() {
         )
       }
 
-      await approveIfNeeded(price)
+      // Approve exact bot price — Base USDT requires reset to 0 first
+      const allowance = await uc.allowance(account, activeChain.contractAddress)
+      if (BigInt(allowance) < BigInt(price)) {
+        setStatus("Step 1/2: Approving USDT... (confirm in wallet)")
+        if (BigInt(allowance) > BigInt(0)) {
+          const reset = await uc.approve(activeChain.contractAddress, 0)
+          await reset.wait()
+        }
+        const approveTx = await uc.approve(activeChain.contractAddress, price)
+        await approveTx.wait()
+        setStatus("Approval confirmed. Activating AI Node...")
+      }
 
       setStatus("Step 2/2: Activating AI Node... (confirm in wallet)")
 
       let tx
       if (selectedChainId === BASE_CHAIN.chainId) {
-        // Base contract: buyBot(address referrer) — referral is a wallet address or zero
         const referrerAddress =
           referralCode && ethers.isAddress(referralCode)
             ? referralCode
             : "0x0000000000000000000000000000000000000000"
-        tx = await matrix.buyBot(referrerAddress)
+        tx = await mc.buyBot(referrerAddress)
       } else {
-        // BNB contract: buyBot(string refCode)
-        const refCode = referralCode || ""
-        tx = await matrix.buyBot(refCode)
+        tx = await mc.buyBot(referralCode || "")
       }
 
-      setStatus("Step 2/2: Waiting for transaction confirmation...")
+      setStatus("Waiting for confirmation...")
       await tx.wait()
       setStatus("AI Node activated successfully!")
       setShowWhatsAppPrompt(true)
       setTimeout(() => setShowWhatsAppPrompt(false), 10000)
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
+      await refreshUser(mc, uc, account!, USDT_DECIMALS)
     } catch (e: any) {
-      console.error("[v0] AI Node activation error:", e)
       setError(e.message || String(e))
       setStatus("")
     }
@@ -1026,11 +1032,12 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      const tx = await matrix.claimProfit()
+      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
+      const tx = await mc.claimProfit()
       setStatus("Claiming...")
       await tx.wait()
-      setStatus("Claimed")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
+      setStatus("Claimed successfully")
+      await refreshUser(mc, uc, account!, USDT_DECIMALS)
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -1040,11 +1047,12 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      const tx = await matrix.claimReferral()
+      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
+      const tx = await mc.claimReferral()
       setStatus("Claiming referral...")
       await tx.wait()
-      setStatus("Referral claimed")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
+      setStatus("Referral claimed successfully")
+      await refreshUser(mc, uc, account!, USDT_DECIMALS)
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -1054,8 +1062,8 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      // The contract uses setCommunityPoolBp(0) to effectively pause rewards
-      const tx = await matrix.setCommunityPoolBp(0)
+      const { matrixContract: mc } = await getFreshContracts()
+      const tx = await mc.setCommunityPoolBp(0)
       setStatus("Pausing community rewards...")
       await tx.wait()
       setStatus("Community rewards paused!")
@@ -1075,7 +1083,8 @@ export default function AppPage() {
         return
       }
       const bp = Number(newCommunityPoolBp)
-      const tx = await matrix.setCommunityPoolBp(bp)
+      const { matrixContract: mc } = await getFreshContracts()
+      const tx = await mc.setCommunityPoolBp(bp)
       setStatus(`Resuming rewards with ${bp} BP...`)
       await tx.wait()
       setStatus("Community rewards resumed!")
@@ -1091,7 +1100,8 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      const tx = await matrix.claimAdminEarnings()
+      const { matrixContract: mc } = await getFreshContracts()
+      const tx = await mc.claimAdminEarnings()
       setStatus("Claiming admin earnings...")
       await tx.wait()
       setStatus("Admin claimed")
@@ -1114,7 +1124,8 @@ export default function AppPage() {
         setError("Free bot check is not available on Base chain")
         return
       }
-      const result = await matrix.hasFreeBot(freeBotAddress)
+      const { matrixContract: mc } = await getFreshContracts()
+      const result = await mc.hasFreeBot(freeBotAddress)
       setHasFreeBot(result)
     } catch (e: any) {
       setError(e.message || String(e))
@@ -1131,14 +1142,13 @@ export default function AppPage() {
         setError("Please enter a valid address")
         return
       }
+      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
       setStatus("Giving free bot...")
-      const tx = await matrix.giveFreeBot(freeBotAddress)
+      const tx = await mc.giveFreeBot(freeBotAddress)
       await tx.wait()
-      setStatus("✅ Free bot given successfully!")
-
+      setStatus("Free bot given successfully!")
       if (account && freeBotAddress.toLowerCase() === account.toLowerCase()) {
-        console.log("[v0] Refreshing current user data after receiving free bot")
-        await refreshUser(matrix, usdt, account, USDT_DECIMALS) // Pass usdt contract
+        await refreshUser(mc, uc, account, USDT_DECIMALS)
       }
 
       setHasFreeBot(true)
@@ -1153,17 +1163,16 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
+      const { matrixContract: mc } = await getFreshContracts()
       let tx
       if (selectedChainId === BASE_CHAIN.chainId) {
-        // Base: emergencyWithdrawAll() takes no arguments
-        tx = await matrix.emergencyWithdrawAll()
+        tx = await mc.emergencyWithdrawAll()
       } else {
-        // BNB: emergencyWithdrawAll(address to)
         if (!emergencyWithdrawAddress || !ethers.isAddress(emergencyWithdrawAddress)) {
           setError("Please enter a valid address")
           return
         }
-        tx = await matrix.emergencyWithdrawAll(emergencyWithdrawAddress)
+        tx = await mc.emergencyWithdrawAll(emergencyWithdrawAddress)
       }
       setStatus("Emergency withdrawing...")
       await tx.wait()
@@ -1182,13 +1191,14 @@ export default function AppPage() {
         setError("Please enter a valid amount")
         return
       }
+      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
       const amt = ethers.parseUnits(String(withdrawAmount), USDT_DECIMALS)
-      const tx = await matrix.withdrawStake(amt)
+      const tx = await mc.withdrawStake(amt)
       setStatus("Withdrawing stake...")
       await tx.wait()
       setStatus("Stake withdrawn successfully!")
       setWithdrawAmount("")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
+      await refreshUser(mc, uc, account!, USDT_DECIMALS)
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -1198,10 +1208,10 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      // Base contract uses pauseWithdrawals(); BNB uses pauseContract()
+      const { matrixContract: mc } = await getFreshContracts()
       const tx = selectedChainId === BASE_CHAIN.chainId
-        ? await matrix.pauseWithdrawals()
-        : await matrix.pauseContract()
+        ? await mc.pauseWithdrawals()
+        : await mc.pauseContract()
       setStatus("Pausing contract...")
       await tx.wait()
       setStatus("Contract paused!")
@@ -1215,10 +1225,10 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      // Base contract uses resumeWithdrawals(); BNB uses resumeContract()
+      const { matrixContract: mc } = await getFreshContracts()
       const tx = selectedChainId === BASE_CHAIN.chainId
-        ? await matrix.resumeWithdrawals()
-        : await matrix.resumeContract()
+        ? await mc.resumeWithdrawals()
+        : await mc.resumeContract()
       setStatus("Resuming contract...")
       await tx.wait()
       setStatus("Contract resumed!")
@@ -1239,21 +1249,19 @@ export default function AppPage() {
       setStatus("Generating your referral code...")
 
       console.log("[v0] Starting referral code generation...")
-      const tx = await matrix.buyBot("")
+      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
+      const tx = await mc.buyBot("")
       console.log("[v0] Transaction sent, waiting for confirmation...")
 
       await tx.wait()
       console.log("[v0] Transaction confirmed!")
 
       setStatus("Referral code generated! Refreshing data...")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
-
-      setStatus("✓ Referral code generated successfully!")
+      await refreshUser(mc, uc, account!, USDT_DECIMALS)
+      setStatus("Referral code generated successfully!")
       setTimeout(() => setStatus(""), 3000)
     } catch (e: any) {
-      console.error("[v0] Generate referral code error:", e)
-      const errorMsg = e.message || String(e)
-      setError(`Failed to generate referral code: ${errorMsg}`)
+      setError(`Failed to generate referral code: ${e.message || String(e)}`)
       setStatus("")
     } finally {
       setIsGeneratingReferral(false)
@@ -1272,9 +1280,10 @@ export default function AppPage() {
         setError("Please enter a valid recipient address")
         return
       }
+      const { matrixContract: mc } = await getFreshContracts()
       const amt = ethers.parseUnits(String(investAmount), USDT_DECIMALS)
       setStatus("Withdrawing for investment...")
-      const tx = await matrix.withdrawForInvestment(amt, investRecipient)
+      const tx = await mc.withdrawForInvestment(amt, investRecipient)
       await tx.wait()
       setStatus("✅ Funds withdrawn for investment successfully!")
       setInvestAmount("")
@@ -1293,13 +1302,20 @@ export default function AppPage() {
         setError("Please enter a valid amount")
         return
       }
+      const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
       const amt = ethers.parseUnits(String(returnAmount), USDT_DECIMALS)
-
-      // Approve USDT first
-      await approveIfNeeded(amt)
-
+      const allowance = await uc.allowance(account, activeChain.contractAddress)
+      if (BigInt(allowance) < BigInt(amt)) {
+        setStatus("Approving USDT...")
+        if (BigInt(allowance) > BigInt(0)) {
+          const reset = await uc.approve(activeChain.contractAddress, 0)
+          await reset.wait()
+        }
+        const approveTx = await uc.approve(activeChain.contractAddress, amt)
+        await approveTx.wait()
+      }
       setStatus("Returning investment funds...")
-      const tx = await matrix.depositReturn(amt)
+      const tx = await mc.depositReturn(amt)
       await tx.wait()
       setStatus("✅ Investment funds returned successfully!")
       setReturnAmount("")
@@ -1314,7 +1330,7 @@ export default function AppPage() {
       <div className="matrix-rain" />
       <div className="matrix-overlay" />
 
-      {/* ── Base Chain: Contract Not Yet Deployed ──────────────────────────────
+      {/* ── Base Chain: Contract Not Yet Deployed ───────────��──────────────────
            This overlay is shown when the user selects Base but the contract
            address is still the zero address. Remove this block and set
            BASE_CHAIN.isLive = true in lib/chains.ts once you deploy on Base.
@@ -2029,7 +2045,8 @@ export default function AppPage() {
                               setError("Please enter a valid address")
                               return
                             }
-                            const tx = await matrix.pauseUser(freeBotAddress)
+                            const { matrixContract: mc } = await getFreshContracts()
+                            const tx = await mc.pauseUser(freeBotAddress)
                             setStatus("Toggling user pause...")
                             await tx.wait()
                             setStatus("User pause toggled!")
@@ -2068,9 +2085,10 @@ export default function AppPage() {
 
                             setStatus(`Updating yield to ${newDailyYield}% (${bp} BP)...`)
                             // BNB uses setDailyRateBp; Base uses setDailyROI
+                            const { matrixContract: mc } = await getFreshContracts()
                             const tx = selectedChainId === BASE_CHAIN.chainId
-                              ? await matrix.setDailyROI(bp)
-                              : await matrix.setDailyRateBp(bp)
+                              ? await mc.setDailyROI(bp)
+                              : await mc.setDailyRateBp(bp)
                             await tx.wait()
 
                             setDailyYield(newDailyYield)
@@ -2102,7 +2120,8 @@ export default function AppPage() {
                         onClick={async () => {
                           try {
                             const amt = ethers.parseUnits(newBotPrice, USDT_DECIMALS)
-                            const tx = await matrix.setBotPrice(amt)
+                            const { matrixContract: mc } = await getFreshContracts()
+                            const tx = await mc.setBotPrice(amt)
                             setStatus("Setting node price...")
                             await tx.wait()
                             setStatus("Bot price updated!")
@@ -2131,7 +2150,8 @@ export default function AppPage() {
                         onClick={async () => {
                           try {
                             const amt = ethers.parseUnits(newMinDeposit, USDT_DECIMALS)
-                            const tx = await matrix.setMinDeposit(amt)
+                            const { matrixContract: mc } = await getFreshContracts()
+                            const tx = await mc.setMinDeposit(amt)
                             setStatus("Setting min deposit...")
                             await tx.wait()
                             setStatus("Min deposit updated!")
@@ -2170,7 +2190,8 @@ export default function AppPage() {
                             const input = (document.getElementById("newMaxDepositInput") as HTMLInputElement)?.value
                             if (!input) return
                             const amt = ethers.parseUnits(input, USDT_DECIMALS)
-                            const tx = await matrix.setMaxDeposit(amt)
+                            const { matrixContract: mc } = await getFreshContracts()
+                            const tx = await mc.setMaxDeposit(amt)
                             setStatus("Setting max deposit...")
                             await tx.wait()
                             setStatus("Max deposit updated!")
@@ -2336,7 +2357,8 @@ export default function AppPage() {
                             if (isNaN(days) || days <= 0) throw new Error("Invalid number of days")
                             const seconds = days * 86400
                             setStatus(`Updating lock duration to ${days} days (${seconds} seconds)...`)
-                            const tx = await matrix.setLockDuration(seconds)
+                            const { matrixContract: mc } = await getFreshContracts()
+                            const tx = await mc.setLockDuration(seconds)
                             await tx.wait()
                             setCurrentLockDuration(String(days))
                             setNewLockDays("")
