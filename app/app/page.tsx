@@ -1804,7 +1804,7 @@ export default function AppPage() {
                   {/* Referral Section - Full width */}
                   <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-3 sm:p-4">
                     <h3 className="text-base sm:text-lg font-bold text-purple-300 mb-2 sm:mb-3">
-                      {userReferralCode ? "🔗 Your Referral Link" : "⚠️ Generate Referral Code"}
+                      {userReferralCode ? "Your Referral Link" : "Generate Referral Code"}
                     </h3>
 
                     {userReferralCode ? (
@@ -1823,7 +1823,7 @@ export default function AppPage() {
                               const link = `${typeof window !== "undefined" ? window.location.origin : ""}/app?ref=${userReferralCode}`
                               navigator.clipboard.writeText(link)
                               setCopiedReferral(true)
-                              setStatus("✓ Referral link copied to clipboard!")
+                              setStatus("Referral link copied to clipboard!")
                               setTimeout(() => {
                                 setCopiedReferral(false)
                                 setStatus("")
@@ -1831,12 +1831,12 @@ export default function AppPage() {
                             }}
                             className="bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded font-semibold transition-all text-xs sm:text-sm whitespace-nowrap"
                           >
-                            {copiedReferral ? "✓ Copied" : "📋 Copy"}
+                            {copiedReferral ? "Copied" : "Copy"}
                           </button>
                         </div>
                         <p className="text-xs sm:text-sm text-gray-400">
                           Earn 50% commission ({formatBalance(String(Number(botPrice) / 2))} USDT) for each AI Node
-                          purchased using your code!
+                          purchased using your {selectedChainId === BASE_CHAIN.chainId ? "referral link" : "code"}!
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
                           <div className="bg-purple-900/20 border border-purple-500/20 rounded p-2 sm:p-3">
