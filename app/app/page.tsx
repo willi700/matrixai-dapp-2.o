@@ -342,7 +342,7 @@ export default function AppPage() {
       // Load contract data with error handling for each call
       try {
         const currentBotPrice = await matrixContract.botPrice()
-        setBotPrice(fromUnits(currentBotPrice))
+        setBotPrice(fromUnits(currentBotPrice, activeChain.usdtDecimals))
       } catch (error) {
         console.log("[v0] Could not fetch botPrice, using default:", error)
         setBotPrice("0.10")
@@ -350,7 +350,7 @@ export default function AppPage() {
 
       try {
         const currentMinDeposit = await matrixContract.minDeposit()
-        setMinDeposit(fromUnits(currentMinDeposit))
+        setMinDeposit(fromUnits(currentMinDeposit, activeChain.usdtDecimals))
       } catch (error) {
         console.log("[v0] Could not fetch minDeposit, using default:", error)
         setMinDeposit("100")
