@@ -54,6 +54,8 @@ export default function AppPage() {
   const [botPrice, setBotPrice] = useState("0")
   const [minDeposit, setMinDeposit] = useState("0")
   const [maxDeposit, setMaxDeposit] = useState("0")
+  const [newMaxDeposit, setNewMaxDeposit] = useState("")
+  const [txHash, setTxHash] = useState<string | null>(null)
   const [isOwner, setIsOwner] = useState(false)
   // const [botCount, setBotCount] = useState(0)
   const [walletBalance, setWalletBalance] = useState("0")
@@ -983,7 +985,8 @@ export default function AppPage() {
 
       const tx = await mc.deposit(amt)
       setStatus("Depositing...")
-      await tx.wait()
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
       setStatus("Deposit successful")
       await refreshUser(mc, uc, account!, decimals)
     } catch (e: any) {
@@ -1037,7 +1040,8 @@ export default function AppPage() {
       }
 
       setStatus("Waiting for confirmation...")
-      await tx.wait()
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
       setStatus("AI Node activated successfully!")
       setShowWhatsAppPrompt(true)
       setTimeout(() => setShowWhatsAppPrompt(false), 10000)
@@ -1055,7 +1059,8 @@ export default function AppPage() {
       const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
       const tx = await mc.claimProfit()
       setStatus("Claiming...")
-      await tx.wait()
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
       setStatus("Claimed successfully")
       await refreshUser(mc, uc, account!, USDT_DECIMALS)
     } catch (e: any) {
@@ -1070,7 +1075,8 @@ export default function AppPage() {
       const { matrixContract: mc, usdtContract: uc } = await getFreshContracts()
       const tx = await mc.claimReferral()
       setStatus("Claiming referral...")
-      await tx.wait()
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
       setStatus("Referral claimed successfully")
       await refreshUser(mc, uc, account!, USDT_DECIMALS)
     } catch (e: any) {
@@ -1215,7 +1221,8 @@ export default function AppPage() {
       const amt = ethers.parseUnits(String(withdrawAmount), USDT_DECIMALS)
       const tx = await mc.withdrawStake(amt)
       setStatus("Withdrawing stake...")
-      await tx.wait()
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
       setStatus("Stake withdrawn successfully!")
       setWithdrawAmount("")
       await refreshUser(mc, uc, account!, USDT_DECIMALS)
@@ -2099,26 +2106,21 @@ export default function AppPage() {
                       </div>
                       <button
                         onClick={async () => {
-                          if (!matrix || !newDailyYield) return
+                          if (!newDailyYield) return
                           try {
-                            // Convert percentage to basis points (0.55% -> 55 BP)
                             const bp = Math.floor(Number.parseFloat(newDailyYield) * 100)
                             if (isNaN(bp) || bp <= 0) throw new Error("Invalid yield rate")
-
                             setStatus(`Updating yield to ${newDailyYield}% (${bp} BP)...`)
-                            // BNB uses setDailyRateBp; Base uses setDailyROI
-                            const { matrixContract: mc } = await getFreshContracts()
-                            const tx = selectedChainId === BASE_CHAIN.chainId
+                            const { matrixContract: mc, liveChain } = await getFreshContracts()
+                            const tx = liveChain.chainId === BASE_CHAIN.chainId
                               ? await mc.setDailyROI(bp)
                               : await mc.setDailyRateBp(bp)
                             await tx.wait()
-
                             setDailyYield(newDailyYield)
                             setNewDailyYield("")
                             setStatus("Yield rate updated successfully!")
                             setTimeout(() => setStatus(""), 3000)
                           } catch (e: any) {
-                            console.error("[v0] Yield update error:", e)
                             setError(e.message || "Failed to update yield rate")
                             setTimeout(() => setError(""), 5000)
                           }
@@ -2141,8 +2143,9 @@ export default function AppPage() {
                       <button
                         onClick={async () => {
                           try {
-                            const amt = ethers.parseUnits(newBotPrice, USDT_DECIMALS)
-                            const { matrixContract: mc } = await getFreshContracts()
+                            if (!newBotPrice) return
+                            const { matrixContract: mc, liveChain } = await getFreshContracts()
+                            const amt = ethers.parseUnits(newBotPrice, liveChain.usdtDecimals)
                             const tx = await mc.setBotPrice(amt)
                             setStatus("Setting node price...")
                             await tx.wait()
@@ -2171,8 +2174,9 @@ export default function AppPage() {
                       <button
                         onClick={async () => {
                           try {
-                            const amt = ethers.parseUnits(newMinDeposit, USDT_DECIMALS)
-                            const { matrixContract: mc } = await getFreshContracts()
+                            if (!newMinDeposit) return
+                            const { matrixContract: mc, liveChain } = await getFreshContracts()
+                            const amt = ethers.parseUnits(newMinDeposit, liveChain.usdtDecimals)
                             const tx = await mc.setMinDeposit(amt)
                             setStatus("Setting min deposit...")
                             await tx.wait()
@@ -2203,21 +2207,22 @@ export default function AppPage() {
                       <input
                         type="number"
                         placeholder="Max deposit (USDT)"
-                        id="newMaxDepositInput"
+                        value={newMaxDeposit}
+                        onChange={(e) => setNewMaxDeposit(e.target.value)}
                         className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
                       />
                       <button
                         onClick={async () => {
                           try {
-                            const input = (document.getElementById("newMaxDepositInput") as HTMLInputElement)?.value
-                            if (!input) return
-                            const amt = ethers.parseUnits(input, USDT_DECIMALS)
-                            const { matrixContract: mc } = await getFreshContracts()
+                            if (!newMaxDeposit) return
+                            const { matrixContract: mc, liveChain } = await getFreshContracts()
+                            const amt = ethers.parseUnits(newMaxDeposit, liveChain.usdtDecimals)
                             const tx = await mc.setMaxDeposit(amt)
                             setStatus("Setting max deposit...")
                             await tx.wait()
                             setStatus("Max deposit updated!")
-                            setMaxDeposit(input)
+                            setMaxDeposit(newMaxDeposit)
+                            setNewMaxDeposit("")
                           } catch (e: any) {
                             setError(e.message || String(e))
                           }
@@ -2373,7 +2378,7 @@ export default function AppPage() {
                       </div>
                       <button
                         onClick={async () => {
-                          if (!matrix || !newLockDays) return
+                          if (!newLockDays) return
                           try {
                             const days = Number.parseInt(newLockDays)
                             if (isNaN(days) || days <= 0) throw new Error("Invalid number of days")
@@ -2640,6 +2645,32 @@ export default function AppPage() {
           )}
         </main>
       </div>
+
+      {/* Fixed bottom toast — transaction confirmed */}
+      {txHash && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-emerald-900 border border-emerald-500/60 text-emerald-200 px-4 py-3 rounded-xl shadow-2xl max-w-sm w-full mx-4">
+          <div className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold">Transaction Confirmed</p>
+            <p className="text-xs text-emerald-400 truncate font-mono">{txHash}</p>
+          </div>
+          <a
+            href={`${activeChain.explorerUrl}/tx/${txHash}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-emerald-300 underline underline-offset-2 shrink-0"
+          >
+            View
+          </a>
+          <button
+            onClick={() => setTxHash(null)}
+            className="text-emerald-500 hover:text-emerald-300 shrink-0 text-lg leading-none"
+            aria-label="Dismiss"
+          >
+            &times;
+          </button>
+        </div>
+      )}
     </div>
   )
 }
