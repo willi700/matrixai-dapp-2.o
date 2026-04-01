@@ -309,14 +309,24 @@ export default function AppPage() {
         setError("Connected but failed to load data. Please refresh the page.")
       }
 
-      // Check if owner - wrapped in try-catch to handle contract interaction errors
+      // Check if owner/admin — BNB contract exposes owner(), Base contract exposes admin()
       try {
-        const owner = await matrixContract.owner()
-        const isOwnerResult = owner.toLowerCase() === addr.toLowerCase()
+        let adminAddress: string | null = null
+
+        try {
+          // BNB: MatrixAIEnhanced uses Ownable — owner()
+          adminAddress = await matrixContract.owner()
+        } catch {
+          // Base: MatrixAIV2 uses a plain admin state variable — admin()
+          adminAddress = await matrixContract.admin()
+        }
+
+        const isOwnerResult = adminAddress
+          ? adminAddress.toLowerCase() === addr.toLowerCase()
+          : false
         setIsOwner(isOwnerResult)
-        console.log("[v0] Is owner:", isOwnerResult, "Owner address:", owner)
       } catch (ownerError) {
-        console.log("[v0] Could not fetch owner status:", ownerError)
+        console.log("[v0] Could not fetch admin/owner status:", ownerError)
         setIsOwner(false)
       }
 
