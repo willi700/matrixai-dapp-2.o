@@ -646,9 +646,11 @@ export default function AppPage() {
         const platformTotalStaked = await mat.totalStaked()
         const dailyROIRaw = await mat.dailyROI()
 
-        setHasFreeBot(null) // Not applicable on Base
-        setReferralCount(0) // No referralCount on Base
-        setUserReferralCode("") // No referral codes on Base
+        setHasFreeBot(null)
+        setReferralCount(0)
+        // On Base, the wallet address IS the referral code — use it directly
+        // so the existing referral link UI (/app?ref=0x...) works identically to BNB
+        setUserReferralCode(addr)
 
         setWalletBalance(fromUnits(usdtBalance, decimals))
         setTotalStaked(fromUnits(platformTotalStaked, decimals))
@@ -1834,25 +1836,15 @@ export default function AppPage() {
                           {Number(userInfo.pendingReferral) > 0 ? "Claim Referral Rewards" : "No Rewards to Claim"}
                         </button>
                       </div>
-                    ) : selectedChainId === BASE_CHAIN.chainId ? (
-                      // Base chain: referrals use wallet address directly — no code generation needed
-                      <div className="space-y-2 sm:space-y-3">
-                        <p className="text-xs sm:text-sm text-gray-400">
-                          On Base, your wallet address is your referral link. Share it with others to earn commissions.
-                        </p>
-                        {account && (
-                          <div className="bg-gray-800/60 rounded-lg p-3">
-                            <p className="text-xs text-gray-400 mb-1">Your referral address</p>
-                            <p className="text-xs font-mono text-purple-300 break-all">{account}</p>
-                          </div>
-                        )}
-                      </div>
                     ) : (
+                      // No referral code yet — generate one (BNB) or connect wallet (Base)
                       <div className="space-y-2 sm:space-y-3">
                         <p className="text-xs sm:text-sm text-gray-400">
-                          Generate your unique referral code to start earning commissions. You need an AI Node to
-                          create a referral link.
+                          {selectedChainId === BASE_CHAIN.chainId
+                            ? "Connect your wallet to get your referral link."
+                            : "Generate your unique referral code to start earning commissions. You need an AI Node to create a referral link."}
                         </p>
+                        {selectedChainId !== BASE_CHAIN.chainId && (
                         <button
                           onClick={generateReferralCode}
                           disabled={!userInfo.botAccess || isGeneratingReferral}
@@ -1864,6 +1856,7 @@ export default function AppPage() {
                               ? "Activate AI Node First"
                               : "Generate Referral Code"}
                         </button>
+                        )}
                       </div>
                     )}
                   </div>
