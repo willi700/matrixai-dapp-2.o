@@ -671,9 +671,12 @@ export default function AppPage() {
         try {
           const nativeProvider = new ethers.BrowserProvider(window.ethereum)
           const nativeBal = await nativeProvider.getBalance(addr)
-          setNativeBalance(ethers.formatEther(nativeBal))
-        } catch {
-          setNativeBalance("0")
+          const formatted = ethers.formatEther(nativeBal)
+          console.log("[v0] Native ETH balance:", formatted)
+          setNativeBalance(formatted)
+        } catch (err) {
+          console.log("[v0] Native balance fetch failed:", err)
+          setNativeBalance("-1") // Use -1 to distinguish "failed to fetch" from "zero balance"
         }
 
         setTotalStaked(fromUnits(platformTotalStaked, decimals))
@@ -748,9 +751,12 @@ export default function AppPage() {
       try {
         const nativeProvider = new ethers.BrowserProvider(window.ethereum)
         const nativeBal = await nativeProvider.getBalance(addr)
-        setNativeBalance(ethers.formatEther(nativeBal))
-      } catch {
-        setNativeBalance("0")
+        const formatted = ethers.formatEther(nativeBal)
+        console.log("[v0] Native BNB balance:", formatted)
+        setNativeBalance(formatted)
+      } catch (err) {
+        console.log("[v0] Native balance fetch failed:", err)
+        setNativeBalance("-1") // Use -1 to distinguish "failed to fetch" from "zero balance"
       }
 
       setReferralCount(Number(refCount))
@@ -1517,13 +1523,15 @@ export default function AppPage() {
                       </div>
                       {/* Native gas balance — ETH on Base, BNB on BSC */}
                       <div className="text-xs text-gray-500 mt-1">
-                        {parseFloat(nativeBalance).toFixed(4)} {activeChain.nativeCurrency}{" "}
+                        {nativeBalance === "0" || nativeBalance === "-1"
+                          ? "fetching..."
+                          : `${parseFloat(nativeBalance).toFixed(4)} ${activeChain.nativeCurrency}`}{" "}
                         <span className="text-gray-600">(gas)</span>
                       </div>
-                      {/* Warn if native balance is very low */}
-                      {parseFloat(nativeBalance) < 0.0005 && parseFloat(nativeBalance) >= 0 && (
+                      {/* Only warn if balance has been fetched AND is genuinely below 0.0005 */}
+                      {nativeBalance !== "0" && nativeBalance !== "-1" && parseFloat(nativeBalance) < 0.0005 && (
                         <div className="text-xs text-red-400 mt-1 font-medium">
-                          Low {activeChain.nativeCurrency} — transactions may fail. Add {activeChain.nativeCurrency} for gas fees.
+                          Low {activeChain.nativeCurrency} — add {activeChain.nativeCurrency} for gas fees.
                         </div>
                       )}
                     </div>
