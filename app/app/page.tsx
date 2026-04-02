@@ -293,14 +293,18 @@ export default function AppPage() {
       }
       // ─────────────────────────────────────────────────────────────────────
 
+      // Use LIVE chain config from actual network, not stale React closure
+      const liveChain = getChainConfig(chainId) ?? BNB_CHAIN
+      const decimals = liveChain.usdtDecimals
+
       const {
         matrixContract,
         usdtContract,
         matrixAddress: matAddr,
         usdtAddress: usdAddr,
-      } = getContractsForChain(signer, activeChain)
+      } = getContractsForChain(signer, liveChain)
 
-      console.log("[v0] Chain:", activeChain.name, "| Contract:", matAddr, "| USDT:", usdAddr)
+      console.log("[v0] Chain:", liveChain.name, "| Decimals:", decimals, "| Contract:", matAddr)
 
       setMatrixAddress(matAddr)
       setUsdtAddress(usdAddr)
@@ -309,7 +313,7 @@ export default function AppPage() {
       
       // Wrap refreshUser in error handling
       try {
-        await refreshUser(matrixContract, usdtContract, addr, activeChain.usdtDecimals)
+        await refreshUser(matrixContract, usdtContract, addr, decimals)
       } catch (refreshError) {
         console.error("[v0] Failed to refresh user data on connection:", refreshError)
         setError("Connected but failed to load data. Please refresh the page.")
@@ -318,43 +322,43 @@ export default function AppPage() {
       // Check if owner/admin — BNB uses owner(), Base uses admin()
       // Falls back to hardcoded adminAddress in chains.ts if contract calls fail.
       try {
-        let adminAddress: string | null = null
+        let adminAddr: string | null = null
 
         try {
-          adminAddress = await matrixContract.owner()
+          adminAddr = await matrixContract.owner()
         } catch {
           try {
-            adminAddress = await matrixContract.admin()
+            adminAddr = await matrixContract.admin()
           } catch {
-            adminAddress = activeChain.adminAddress ?? null
+            adminAddr = liveChain.adminAddress ?? null
           }
         }
 
         // Also check against the known hardcoded admin as a safety net
-        const knownAdmin = activeChain.adminAddress ?? null
+        const knownAdmin = liveChain.adminAddress ?? null
         const isOwnerResult =
-          (adminAddress ? adminAddress.toLowerCase() === addr.toLowerCase() : false) ||
+          (adminAddr ? adminAddr.toLowerCase() === addr.toLowerCase() : false) ||
           (knownAdmin ? knownAdmin.toLowerCase() === addr.toLowerCase() : false)
 
         setIsOwner(isOwnerResult)
       } catch (ownerError) {
         // Final fallback: hardcoded admin address from chain config
-        const fallback = activeChain.adminAddress
+        const fallback = liveChain.adminAddress
         setIsOwner(fallback ? fallback.toLowerCase() === addr.toLowerCase() : false)
       }
 
       // Load contract data with error handling for each call
       try {
         const currentBotPrice = await matrixContract.botPrice()
-        setBotPrice(fromUnits(currentBotPrice, activeChain.usdtDecimals))
+        setBotPrice(fromUnits(currentBotPrice, decimals))
       } catch (error) {
         console.log("[v0] Could not fetch botPrice, using default:", error)
-        setBotPrice("0.10")
+        setBotPrice("47")
       }
 
       try {
         const currentMinDeposit = await matrixContract.minDeposit()
-        setMinDeposit(fromUnits(currentMinDeposit, activeChain.usdtDecimals))
+        setMinDeposit(fromUnits(currentMinDeposit, decimals))
       } catch (error) {
         console.log("[v0] Could not fetch minDeposit, using default:", error)
         setMinDeposit("100")
