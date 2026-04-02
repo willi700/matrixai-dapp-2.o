@@ -1231,6 +1231,15 @@ export default function AppPage() {
   }
 
   async function giveFreeBotToUser() {
+    // giveFreeBot only exists on BNB (MatrixAIEnhanced)
+    if (selectedChainId === BASE_CHAIN.chainId) return
+    try {
+      setError("")
+      setStatus("")
+      if (!freeBotAddress || !ethers.isAddress(freeBotAddress)) {
+        setError("Please enter a valid address")
+        return
+      }
       const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
       setStatus("Giving free bot...")
       const tx = await mc.giveFreeBot(freeBotAddress)
@@ -2119,9 +2128,9 @@ export default function AppPage() {
                       )}
                     </div>
                     ) : (
-                    /* Base: has both giveFreeBot AND pauseUser */
+                    /* Base: pauseUser replaces giveFreeBot */
                     <div className="space-y-3 sm:space-y-4">
-                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Give Free AI Node</h3>
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Pause / Unpause User</h3>
                       <input
                         type="text"
                         placeholder="User address"
@@ -2129,12 +2138,6 @@ export default function AppPage() {
                         onChange={(e) => setFreeBotAddress(e.target.value)}
                         className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
                       />
-                      <button
-                        onClick={giveFreeBotToUser}
-                        className="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded transition-all"
-                      >
-                        Give Free Bot
-                      </button>
                       <button
                         onClick={async () => {
                           try {
@@ -2153,7 +2156,7 @@ export default function AppPage() {
                             setError(e.message || String(e))
                           }
                         }}
-                        className="w-full bg-yellow-600 hover:bg-yellow-700 text-white py-2 rounded transition-all"
+                        className="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded transition-all"
                       >
                         Pause User
                       </button>
