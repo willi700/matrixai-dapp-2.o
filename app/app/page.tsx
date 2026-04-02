@@ -53,9 +53,13 @@ export default function AppPage() {
   })
   const [botPrice, setBotPrice] = useState("0")
   const [minDeposit, setMinDeposit] = useState("0")
+  const [maxDeposit, setMaxDeposit] = useState("0")
+  const [newMaxDeposit, setNewMaxDeposit] = useState("")
+  const [txHash, setTxHash] = useState<string | null>(null)
   const [isOwner, setIsOwner] = useState(false)
   // const [botCount, setBotCount] = useState(0)
   const [walletBalance, setWalletBalance] = useState("0")
+  const [nativeBalance, setNativeBalance] = useState("0")
   const [referralCount, setReferralCount] = useState(0)
   const [status, setStatus] = useState("")
   const [error, setError] = useState("")
@@ -139,8 +143,10 @@ export default function AppPage() {
     })
     setBotPrice("0")
     setMinDeposit("0")
+    setMaxDeposit("0")
     setIsOwner(false)
     setWalletBalance("0")
+    setNativeBalance("0")
     setReferralCount(0)
     setUserReferralCode("")
     setTotalStaked("0")
@@ -309,21 +315,38 @@ export default function AppPage() {
         setError("Connected but failed to load data. Please refresh the page.")
       }
 
-      // Check if owner - wrapped in try-catch to handle contract interaction errors
+      // Check if owner/admin — BNB uses owner(), Base uses admin()
+      // Falls back to hardcoded adminAddress in chains.ts if contract calls fail.
       try {
-        const owner = await matrixContract.owner()
-        const isOwnerResult = owner.toLowerCase() === addr.toLowerCase()
+        let adminAddress: string | null = null
+
+        try {
+          adminAddress = await matrixContract.owner()
+        } catch {
+          try {
+            adminAddress = await matrixContract.admin()
+          } catch {
+            adminAddress = activeChain.adminAddress ?? null
+          }
+        }
+
+        // Also check against the known hardcoded admin as a safety net
+        const knownAdmin = activeChain.adminAddress ?? null
+        const isOwnerResult =
+          (adminAddress ? adminAddress.toLowerCase() === addr.toLowerCase() : false) ||
+          (knownAdmin ? knownAdmin.toLowerCase() === addr.toLowerCase() : false)
+
         setIsOwner(isOwnerResult)
-        console.log("[v0] Is owner:", isOwnerResult, "Owner address:", owner)
       } catch (ownerError) {
-        console.log("[v0] Could not fetch owner status:", ownerError)
-        setIsOwner(false)
+        // Final fallback: hardcoded admin address from chain config
+        const fallback = activeChain.adminAddress
+        setIsOwner(fallback ? fallback.toLowerCase() === addr.toLowerCase() : false)
       }
 
       // Load contract data with error handling for each call
       try {
         const currentBotPrice = await matrixContract.botPrice()
-        setBotPrice(fromUnits(currentBotPrice))
+        setBotPrice(fromUnits(currentBotPrice, activeChain.usdtDecimals))
       } catch (error) {
         console.log("[v0] Could not fetch botPrice, using default:", error)
         setBotPrice("0.10")
@@ -331,28 +354,39 @@ export default function AppPage() {
 
       try {
         const currentMinDeposit = await matrixContract.minDeposit()
-        setMinDeposit(fromUnits(currentMinDeposit))
+        setMinDeposit(fromUnits(currentMinDeposit, activeChain.usdtDecimals))
       } catch (error) {
         console.log("[v0] Could not fetch minDeposit, using default:", error)
         setMinDeposit("100")
       }
 
+      // paused() exists on BNB; Base uses withdrawalPaused (bool state var)
       try {
-        const paused = await matrixContract.paused()
-        setIsPaused(paused)
+        if (selectedChainId === BASE_CHAIN.chainId) {
+          const wp = await matrixContract.withdrawalPaused()
+          setIsPaused(Boolean(wp))
+        } else {
+          const paused = await matrixContract.paused()
+          setIsPaused(paused)
+        }
       } catch (error) {
         console.log("[v0] Could not fetch paused status, assuming not paused:", error)
         setIsPaused(false)
       }
 
-      // Load community pool BP and check if rewards are paused
-      try {
-        const communityPoolBasisPoints = await matrixContract.communityPoolBp()
-        setCommunityPoolBp(String(communityPoolBasisPoints))
-        setIsRewardsPaused(communityPoolBasisPoints === 0)
-      } catch (error) {
-        console.log("[v0] Could not fetch communityPoolBp, using default:", error)
-        setCommunityPoolBp("100")
+      // communityPoolBp only exists on BNB (MatrixAIEnhanced)
+      if (selectedChainId !== BASE_CHAIN.chainId) {
+        try {
+          const communityPoolBasisPoints = await matrixContract.communityPoolBp()
+          setCommunityPoolBp(String(communityPoolBasisPoints))
+          setIsRewardsPaused(communityPoolBasisPoints === 0)
+        } catch (error) {
+          console.log("[v0] Could not fetch communityPoolBp, using default:", error)
+          setCommunityPoolBp("100")
+          setIsRewardsPaused(false)
+        }
+      } else {
+        setCommunityPoolBp("0")
         setIsRewardsPaused(false)
       }
 
@@ -564,7 +598,7 @@ export default function AppPage() {
       console.log("[v0] Contract address:", contractAddr)
 
       // Test critical view functions with individual error handling
-      let botPrice, minDeposit, totalStaked, paused
+      let botPrice, minDeposit, maxDeposit, totalStaked, paused
       
       try {
         botPrice = await matrixContract.botPrice()
@@ -578,6 +612,15 @@ export default function AppPage() {
       } catch {
         console.log("[v0] Could not fetch minDeposit during validation")
         minDeposit = ethers.parseUnits("100", activeChain.usdtDecimals)
+      }
+
+      try {
+        maxDeposit = await matrixContract.maxDeposit()
+        setMaxDeposit(fromUnits(maxDeposit, activeChain.usdtDecimals))
+      } catch {
+        // maxDeposit only exists on Base — silently skip on BNB
+        maxDeposit = BigInt(0)
+        setMaxDeposit("0")
       }
 
       try {
@@ -618,11 +661,26 @@ export default function AppPage() {
         const platformTotalStaked = await mat.totalStaked()
         const dailyROIRaw = await mat.dailyROI()
 
-        setHasFreeBot(null) // Not applicable on Base
-        setReferralCount(0) // No referralCount on Base
-        setUserReferralCode("") // No referral codes on Base
+        setHasFreeBot(null)
+        setReferralCount(0)
+        // On Base, the wallet address IS the referral code — use it directly
+        // so the existing referral link UI (/app?ref=0x...) works identically to BNB
+        setUserReferralCode(addr)
 
         setWalletBalance(fromUnits(usdtBalance, decimals))
+
+        // Fetch native ETH balance for gas using BrowserProvider directly
+        try {
+          const nativeProvider = new ethers.BrowserProvider(window.ethereum)
+          const nativeBal = await nativeProvider.getBalance(addr)
+          const formatted = ethers.formatEther(nativeBal)
+          console.log("[v0] Native ETH balance:", formatted)
+          setNativeBalance(formatted)
+        } catch (err) {
+          console.log("[v0] Native balance fetch failed:", err)
+          setNativeBalance("-1") // Use -1 to distinguish "failed to fetch" from "zero balance"
+        }
+
         setTotalStaked(fromUnits(platformTotalStaked, decimals))
         // dailyROI is in basis points (e.g. 170 = 1.70%)
         setDailyYield((Number(dailyROIRaw) / 100).toFixed(2))
@@ -690,6 +748,19 @@ export default function AppPage() {
       }
 
       setWalletBalance(fromUnits(usdtBalance, decimals))
+
+      // Fetch native BNB balance for gas using BrowserProvider directly
+      try {
+        const nativeProvider = new ethers.BrowserProvider(window.ethereum)
+        const nativeBal = await nativeProvider.getBalance(addr)
+        const formatted = ethers.formatEther(nativeBal)
+        console.log("[v0] Native BNB balance:", formatted)
+        setNativeBalance(formatted)
+      } catch (err) {
+        console.log("[v0] Native balance fetch failed:", err)
+        setNativeBalance("-1") // Use -1 to distinguish "failed to fetch" from "zero balance"
+      }
+
       setReferralCount(Number(refCount))
       setUserReferralCode(userRefCode)
       setHasFreeBot(Boolean(hasBot))
@@ -735,30 +806,20 @@ export default function AppPage() {
     }
   }
 
-  async function approveIfNeeded(amount: bigint) {
-    try {
-      const allowance = await usdt.allowance(account, matrixAddress)
-      if (BigInt(allowance) < BigInt(amount)) {
-        setStatus("Step 1/2: Approving USDT for Ravo...")
-        const tx = await usdt.approve(matrixAddress, ethers.MaxUint256)
-        await tx.wait()
-        setStatus("✓ Step 1 complete: Approval successful!")
-      } else {
-        console.log("[v0] Sufficient allowance, skipping approval")
-      }
-    } catch (err: any) {
-      console.error("[v0] approveIfNeeded error:", err)
-      setError(err.message || String(err))
-      throw err
-    }
-  }
-
   async function fetchReferralDownline(matrixContract: any, userAddr: string) {
     try {
       setIsLoadingDownline(true)
-      console.log("[v0] Fetching referral downline for:", userAddr)
 
-      // Query BotPurchased events where referrer is the current user
+      // Base contract emits BotActivated(user) with no referrer arg indexed —
+      // referral tracking is on-chain via referralBalance only, not queryable by referrer.
+      // Skip event queries on Base to avoid filter errors.
+      if (selectedChainId === BASE_CHAIN.chainId) {
+        setReferralDownline([])
+        setIsLoadingDownline(false)
+        return
+      }
+
+      // BNB: query BotPurchased events where referrer is the current user
       const filter = matrixContract.filters.BotPurchased(null, userAddr)
       const events = await matrixContract.queryFilter(filter, 0, "latest")
 
@@ -780,7 +841,6 @@ export default function AppPage() {
         }
       }
 
-      console.log("[v0] Downline fetched:", downline.length, "referrals")
       setReferralDownline(downline)
     } catch (error) {
       console.error("[v0] Failed to fetch downline:", error)
@@ -866,29 +926,105 @@ export default function AppPage() {
     }
   }
 
+  /**
+   * Build a fresh signer-backed contract pair from window.ethereum.
+   * Always call this at the start of any write transaction — never read
+   * from the stale `matrix`/`usdt` React state which may lag behind.
+   *
+   * IMPORTANT: reads chainId live from window.ethereum so the correct chain
+   * config and ABI are always used, regardless of React closure staleness.
+   */
+  async function getFreshContracts() {
+    if (!window.ethereum) throw new Error("No wallet detected")
+    const provider = new ethers.BrowserProvider(window.ethereum)
+    const signer = await provider.getSigner()
+
+    // Read the actual connected chainId from the wallet — NOT from React state
+    // which may be stale inside closures.
+    const network = await provider.getNetwork()
+    const liveChainId = Number(network.chainId)
+    const { getChainConfig: _gcfg, BNB_CHAIN: _bnb } = await import("@/lib/chains")
+    const liveChain = _gcfg(liveChainId) ?? _bnb
+
+    const { matrixContract, usdtContract } = getContractsForChain(signer, liveChain)
+    return { matrixContract, usdtContract, provider, liveChain }
+  }
+
   async function deposit() {
     try {
       setError("")
       setStatus("")
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
+      const decimals = liveChain.usdtDecimals
+      const amt = ethers.parseUnits(String(depositAmount), decimals)
 
-      const amt = ethers.parseUnits(String(depositAmount), USDT_DECIMALS)
-      const balance = await usdt.balanceOf(account)
+      // ── Pre-flight checks using live on-chain state ──────────────────────────
 
+      // 1. USDT balance
+      const balance = await uc.balanceOf(account)
       if (BigInt(balance) < BigInt(amt)) {
         throw new Error(
-          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, USDT_DECIMALS)} USDT but trying to deposit ${depositAmount} USDT`,
+          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, decimals)} USDT but tried to deposit ${depositAmount} USDT.`,
         )
       }
 
-      await approveIfNeeded(amt)
+      // 2. Bot must be active — deposit() reverts silently if not
+      if (liveChain.chainId === BASE_CHAIN.chainId) {
+        const userState = await mc.users(account)
+        if (!userState.botActive) {
+          throw new Error(
+            "You must activate an AI Node before depositing. Please purchase an AI Node first.",
+          )
+        }
+        if (userState.withdrawalPaused) {
+          throw new Error("Your account withdrawals are currently paused. Contact support.")
+        }
+      }
 
-      const tx = await matrix.deposit(amt)
-      setStatus("Depositing...")
-      await tx.wait()
+      // 3. minDeposit — read live from contract, not stale React state
+      const [onChainMin, onChainMax] = await Promise.all([
+        mc.minDeposit().catch(() => BigInt(0)),
+        mc.maxDeposit ? mc.maxDeposit().catch(() => BigInt(0)) : Promise.resolve(BigInt(0)),
+      ])
+      if (BigInt(onChainMin) > BigInt(0) && BigInt(amt) < BigInt(onChainMin)) {
+        throw new Error(
+          `Amount too low. Minimum deposit is ${ethers.formatUnits(onChainMin, decimals)} USDT.`,
+        )
+      }
+      if (BigInt(onChainMax) > BigInt(0) && BigInt(amt) > BigInt(onChainMax)) {
+        throw new Error(
+          `Amount too high. Maximum deposit is ${ethers.formatUnits(onChainMax, decimals)} USDT.`,
+        )
+      }
+
+      // ── Approve ──────────────────────────────────────────────────────────────
+      const allowance = await uc.allowance(account, liveChain.contractAddress)
+      if (BigInt(allowance) < BigInt(amt)) {
+        setStatus("Step 1/2: Approving USDT... (confirm in wallet)")
+        if (BigInt(allowance) > BigInt(0)) {
+          const reset = await uc.approve(liveChain.contractAddress, 0)
+          await reset.wait()
+        }
+        const approveTx = await uc.approve(liveChain.contractAddress, amt)
+        await approveTx.wait()
+        setStatus("Approval confirmed. Depositing...")
+      }
+
+      // ── Deposit ──────────────────────────────────────────────────────────────
+      setStatus("Step 2/2: Depositing... (confirm in wallet)")
+      const tx = await mc.deposit(amt)
+      setStatus("Waiting for confirmation...")
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
       setStatus("Deposit successful")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
+      await refreshUser(mc, uc, account!, decimals)
     } catch (e: any) {
-      setError(e.message || String(e))
+      // Surface a clean message — strip the raw ethers internals
+      const raw: string = e.message || String(e)
+      const clean = raw.includes("estimateGas")
+        ? "Transaction would fail on-chain. Check you have an active AI Node and your deposit amount meets the minimum."
+        : raw
+      setError(clean)
       setStatus("")
     }
   }
@@ -897,43 +1033,65 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
+      const decimals = liveChain.usdtDecimals
 
-      const price = await matrix.botPrice()
-      const balance = await usdt.balanceOf(account)
+      // ── Pre-flight: bot must NOT already be active ────────────────────────
+      if (liveChain.chainId === BASE_CHAIN.chainId) {
+        const userState = await mc.users(account)
+        if (userState.botActive) {
+          throw new Error("Your AI Node is already active. You cannot purchase it again.")
+        }
+      }
+
+      const price = await mc.botPrice()
+      const balance = await uc.balanceOf(account)
 
       if (BigInt(balance) < BigInt(price)) {
         throw new Error(
-          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, USDT_DECIMALS)} USDT but need ${ethers.formatUnits(price, USDT_DECIMALS)} USDT`,
+          `Insufficient USDT balance. You have ${ethers.formatUnits(balance, decimals)} USDT but need ${ethers.formatUnits(price, decimals)} USDT.`,
         )
       }
 
-      await approveIfNeeded(price)
+      // ── Approve ──────────────────────────────────────────────────────────
+      const allowance = await uc.allowance(account, liveChain.contractAddress)
+      if (BigInt(allowance) < BigInt(price)) {
+        setStatus("Step 1/2: Approving USDT... (confirm in wallet)")
+        if (BigInt(allowance) > BigInt(0)) {
+          const reset = await uc.approve(liveChain.contractAddress, 0)
+          await reset.wait()
+        }
+        const approveTx = await uc.approve(liveChain.contractAddress, price)
+        await approveTx.wait()
+        setStatus("Approval confirmed. Activating AI Node...")
+      }
 
       setStatus("Step 2/2: Activating AI Node... (confirm in wallet)")
 
       let tx
-      if (selectedChainId === BASE_CHAIN.chainId) {
-        // Base contract: buyBot(address referrer) — referral is a wallet address or zero
+      if (liveChain.chainId === BASE_CHAIN.chainId) {
         const referrerAddress =
           referralCode && ethers.isAddress(referralCode)
             ? referralCode
             : "0x0000000000000000000000000000000000000000"
-        tx = await matrix.buyBot(referrerAddress)
+        tx = await mc.buyBot(referrerAddress)
       } else {
-        // BNB contract: buyBot(string refCode)
-        const refCode = referralCode || ""
-        tx = await matrix.buyBot(refCode)
+        tx = await mc.buyBot(referralCode || "")
       }
 
-      setStatus("Step 2/2: Waiting for transaction confirmation...")
-      await tx.wait()
+      setStatus("Waiting for confirmation...")
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
       setStatus("AI Node activated successfully!")
       setShowWhatsAppPrompt(true)
       setTimeout(() => setShowWhatsAppPrompt(false), 10000)
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
+      await refreshUser(mc, uc, account!, decimals)
     } catch (e: any) {
-      console.error("[v0] AI Node activation error:", e)
-      setError(e.message || String(e))
+      const raw: string = e.message || String(e)
+      const clean = raw.includes("estimateGas")
+        ? "Transaction would fail. Your AI Node may already be active, or your USDT balance is insufficient."
+        : raw
+      setError(clean)
       setStatus("")
     }
   }
@@ -942,13 +1100,26 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      const tx = await matrix.claimProfit()
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
+
+      // Pre-flight: check pending profit is non-zero before sending tx
+      const pending = await mc.pendingProfit(account).catch(() => BigInt(0))
+      if (BigInt(pending) === BigInt(0)) {
+        throw new Error("No profit available to claim yet.")
+      }
+
+      const tx = await mc.claimProfit()
       setStatus("Claiming...")
-      await tx.wait()
-      setStatus("Claimed")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
+      setStatus("Claimed successfully")
+      await refreshUser(mc, uc, account!, liveChain.usdtDecimals)
     } catch (e: any) {
-      setError(e.message || String(e))
+      const raw: string = e.message || String(e)
+      const clean = raw.includes("estimateGas")
+        ? "Nothing to claim yet, or withdrawals are currently paused."
+        : raw
+      setError(clean)
     }
   }
 
@@ -956,11 +1127,30 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      const tx = await matrix.claimReferral()
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
+
+      // Pre-flight: check referral balance before sending tx
+      const refBal = liveChain.chainId === BASE_CHAIN.chainId
+        ? (await mc.users(account).catch(() => null))?.referralBalance ?? BigInt(0)
+        : await mc.referralPending(account).catch(() => BigInt(0))
+      if (BigInt(refBal) === BigInt(0)) {
+        throw new Error("No referral earnings available to claim yet.")
+      }
+
+      const tx = await mc.claimReferral()
       setStatus("Claiming referral...")
-      await tx.wait()
-      setStatus("Referral claimed")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
+      setStatus("Referral claimed successfully")
+      await refreshUser(mc, uc, account!, liveChain.usdtDecimals)
+    } catch (e: any) {
+      const raw: string = e.message || String(e)
+      const clean = raw.includes("estimateGas")
+        ? "No referral earnings to claim, or withdrawals are paused."
+        : raw
+      setError(clean)
+    }
+  }
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -970,8 +1160,8 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      // The contract uses setCommunityPoolBp(0) to effectively pause rewards
-      const tx = await matrix.setCommunityPoolBp(0)
+      const { matrixContract: mc } = await getFreshContracts()
+      const tx = await mc.setCommunityPoolBp(0)
       setStatus("Pausing community rewards...")
       await tx.wait()
       setStatus("Community rewards paused!")
@@ -991,7 +1181,8 @@ export default function AppPage() {
         return
       }
       const bp = Number(newCommunityPoolBp)
-      const tx = await matrix.setCommunityPoolBp(bp)
+      const { matrixContract: mc } = await getFreshContracts()
+      const tx = await mc.setCommunityPoolBp(bp)
       setStatus(`Resuming rewards with ${bp} BP...`)
       await tx.wait()
       setStatus("Community rewards resumed!")
@@ -1007,7 +1198,8 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      const tx = await matrix.claimAdminEarnings()
+      const { matrixContract: mc } = await getFreshContracts()
+      const tx = await mc.claimAdminEarnings()
       setStatus("Claiming admin earnings...")
       await tx.wait()
       setStatus("Admin claimed")
@@ -1025,8 +1217,13 @@ export default function AppPage() {
         setError("Please enter a valid address")
         return
       }
-
-      const result = await matrix.hasFreeBot(freeBotAddress)
+      // hasFreeBot only exists on BNB
+      if (selectedChainId === BASE_CHAIN.chainId) {
+        setError("Free bot check is not available on Base chain")
+        return
+      }
+      const { matrixContract: mc } = await getFreshContracts()
+      const result = await mc.hasFreeBot(freeBotAddress)
       setHasFreeBot(result)
     } catch (e: any) {
       setError(e.message || String(e))
@@ -1034,21 +1231,13 @@ export default function AppPage() {
   }
 
   async function giveFreeBotToUser() {
-    try {
-      setError("")
-      setStatus("")
-      if (!freeBotAddress || !ethers.isAddress(freeBotAddress)) {
-        setError("Please enter a valid address")
-        return
-      }
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
       setStatus("Giving free bot...")
-      const tx = await matrix.giveFreeBot(freeBotAddress)
+      const tx = await mc.giveFreeBot(freeBotAddress)
       await tx.wait()
-      setStatus("✅ Free bot given successfully!")
-
+      setStatus("Free bot given successfully!")
       if (account && freeBotAddress.toLowerCase() === account.toLowerCase()) {
-        console.log("[v0] Refreshing current user data after receiving free bot")
-        await refreshUser(matrix, usdt, account, USDT_DECIMALS) // Pass usdt contract
+        await refreshUser(mc, uc, account, liveChain.usdtDecimals)
       }
 
       setHasFreeBot(true)
@@ -1063,11 +1252,17 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      if (!emergencyWithdrawAddress || !ethers.isAddress(emergencyWithdrawAddress)) {
-        setError("Please enter a valid address")
-        return
+      const { matrixContract: mc } = await getFreshContracts()
+      let tx
+      if (selectedChainId === BASE_CHAIN.chainId) {
+        tx = await mc.emergencyWithdrawAll()
+      } else {
+        if (!emergencyWithdrawAddress || !ethers.isAddress(emergencyWithdrawAddress)) {
+          setError("Please enter a valid address")
+          return
+        }
+        tx = await mc.emergencyWithdrawAll(emergencyWithdrawAddress)
       }
-      const tx = await matrix.emergencyWithdrawAll(emergencyWithdrawAddress)
       setStatus("Emergency withdrawing...")
       await tx.wait()
       setStatus("Emergency withdrawal complete!")
@@ -1085,13 +1280,15 @@ export default function AppPage() {
         setError("Please enter a valid amount")
         return
       }
-      const amt = ethers.parseUnits(String(withdrawAmount), USDT_DECIMALS)
-      const tx = await matrix.withdrawStake(amt)
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
+      const amt = ethers.parseUnits(String(withdrawAmount), liveChain.usdtDecimals)
+      const tx = await mc.withdrawStake(amt)
       setStatus("Withdrawing stake...")
-      await tx.wait()
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
       setStatus("Stake withdrawn successfully!")
       setWithdrawAmount("")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
+      await refreshUser(mc, uc, account!, liveChain.usdtDecimals)
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -1101,10 +1298,10 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      // Base contract uses pauseWithdrawals(); BNB uses pauseContract()
+      const { matrixContract: mc } = await getFreshContracts()
       const tx = selectedChainId === BASE_CHAIN.chainId
-        ? await matrix.pauseWithdrawals()
-        : await matrix.pauseContract()
+        ? await mc.pauseWithdrawals()
+        : await mc.pauseContract()
       setStatus("Pausing contract...")
       await tx.wait()
       setStatus("Contract paused!")
@@ -1118,10 +1315,10 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      // Base contract uses resumeWithdrawals(); BNB uses resumeContract()
+      const { matrixContract: mc } = await getFreshContracts()
       const tx = selectedChainId === BASE_CHAIN.chainId
-        ? await matrix.resumeWithdrawals()
-        : await matrix.resumeContract()
+        ? await mc.resumeWithdrawals()
+        : await mc.resumeContract()
       setStatus("Resuming contract...")
       await tx.wait()
       setStatus("Contract resumed!")
@@ -1142,21 +1339,19 @@ export default function AppPage() {
       setStatus("Generating your referral code...")
 
       console.log("[v0] Starting referral code generation...")
-      const tx = await matrix.buyBot("")
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
+      const tx = await mc.buyBot("")
       console.log("[v0] Transaction sent, waiting for confirmation...")
 
       await tx.wait()
       console.log("[v0] Transaction confirmed!")
 
       setStatus("Referral code generated! Refreshing data...")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
-
-      setStatus("✓ Referral code generated successfully!")
+      await refreshUser(mc, uc, account!, liveChain.usdtDecimals)
+      setStatus("Referral code generated successfully!")
       setTimeout(() => setStatus(""), 3000)
     } catch (e: any) {
-      console.error("[v0] Generate referral code error:", e)
-      const errorMsg = e.message || String(e)
-      setError(`Failed to generate referral code: ${errorMsg}`)
+      setError(`Failed to generate referral code: ${e.message || String(e)}`)
       setStatus("")
     } finally {
       setIsGeneratingReferral(false)
@@ -1175,9 +1370,10 @@ export default function AppPage() {
         setError("Please enter a valid recipient address")
         return
       }
-      const amt = ethers.parseUnits(String(investAmount), USDT_DECIMALS)
+      const { matrixContract: mc, liveChain } = await getFreshContracts()
+      const amt = ethers.parseUnits(String(investAmount), liveChain.usdtDecimals)
       setStatus("Withdrawing for investment...")
-      const tx = await matrix.withdrawForInvestment(amt, investRecipient)
+      const tx = await mc.withdrawForInvestment(amt, investRecipient)
       await tx.wait()
       setStatus("✅ Funds withdrawn for investment successfully!")
       setInvestAmount("")
@@ -1196,13 +1392,20 @@ export default function AppPage() {
         setError("Please enter a valid amount")
         return
       }
-      const amt = ethers.parseUnits(String(returnAmount), USDT_DECIMALS)
-
-      // Approve USDT first
-      await approveIfNeeded(amt)
-
+      const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
+      const amt = ethers.parseUnits(String(returnAmount), liveChain.usdtDecimals)
+      const allowance = await uc.allowance(account, liveChain.contractAddress)
+      if (BigInt(allowance) < BigInt(amt)) {
+        setStatus("Approving USDT...")
+        if (BigInt(allowance) > BigInt(0)) {
+          const reset = await uc.approve(liveChain.contractAddress, 0)
+          await reset.wait()
+        }
+        const approveTx = await uc.approve(liveChain.contractAddress, amt)
+        await approveTx.wait()
+      }
       setStatus("Returning investment funds...")
-      const tx = await matrix.depositReturn(amt)
+      const tx = await mc.depositReturn(amt)
       await tx.wait()
       setStatus("✅ Investment funds returned successfully!")
       setReturnAmount("")
@@ -1217,7 +1420,7 @@ export default function AppPage() {
       <div className="matrix-rain" />
       <div className="matrix-overlay" />
 
-      {/* ── Base Chain: Contract Not Yet Deployed ──────────────────────────────
+      {/* ── Base Chain: Contract Not Yet Deployed ───────────��──────────────────
            This overlay is shown when the user selects Base but the contract
            address is still the zero address. Remove this block and set
            BASE_CHAIN.isLive = true in lib/chains.ts once you deploy on Base.
@@ -1402,6 +1605,19 @@ export default function AppPage() {
                       <div className="text-lg sm:text-xl font-bold text-emerald-300">
                         {formatBalance(walletBalance)} USDT
                       </div>
+                      {/* Native gas balance — ETH on Base, BNB on BSC */}
+                      <div className="text-xs text-gray-500 mt-1">
+                        {nativeBalance === "0" || nativeBalance === "-1"
+                          ? "fetching..."
+                          : `${parseFloat(nativeBalance).toFixed(4)} ${activeChain.nativeCurrency}`}{" "}
+                        <span className="text-gray-600">(gas)</span>
+                      </div>
+                      {/* Only warn if balance has been fetched AND is genuinely below 0.0005 */}
+                      {nativeBalance !== "0" && nativeBalance !== "-1" && parseFloat(nativeBalance) < 0.0005 && (
+                        <div className="text-xs text-red-400 mt-1 font-medium">
+                          Low {activeChain.nativeCurrency} — add {activeChain.nativeCurrency} for gas fees.
+                        </div>
+                      )}
                     </div>
                     <div className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-3">
                       <div className="text-xs text-gray-400 mb-1">Staked Balance</div>
@@ -1566,7 +1782,7 @@ export default function AppPage() {
                       <div className="space-y-2 sm:space-y-3">
                         <div>
                           <label className="block text-xs text-gray-400 mb-1">
-                            Amount (Min: {formatBalance(minDeposit)} USDT)
+                            Amount (Min: {formatBalance(minDeposit)} USDT{Number(maxDeposit) > 0 ? ` / Max: ${formatBalance(maxDeposit)} USDT` : ""})
                           </label>
                           <input
                             type="number"
@@ -1592,7 +1808,7 @@ export default function AppPage() {
 
                     {/* Claim Profit Section */}
                     <div className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-3 sm:p-4">
-                      <h3 className="text-base sm:text-lg font-bold text-blue-300 mb-2 sm:mb-3">{"💎 Claim Profit"}</h3>
+                      <h3 className="text-base sm:text-lg font-bold text-blue-300 mb-2 sm:mb-3">{"��� Claim Profit"}</h3>
                       <div className="space-y-2 sm:space-y-3">
                         <div className="bg-blue-900/20 border border-blue-500/20 rounded p-2 sm:p-3">
                           <div className="text-xs sm:text-sm text-gray-400">Available Profit</div>
@@ -1745,7 +1961,7 @@ export default function AppPage() {
                   {/* Referral Section - Full width */}
                   <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-3 sm:p-4">
                     <h3 className="text-base sm:text-lg font-bold text-purple-300 mb-2 sm:mb-3">
-                      {userReferralCode ? "🔗 Your Referral Link" : "⚠️ Generate Referral Code"}
+                      {userReferralCode ? "Your Referral Link" : "Generate Referral Code"}
                     </h3>
 
                     {userReferralCode ? (
@@ -1764,7 +1980,7 @@ export default function AppPage() {
                               const link = `${typeof window !== "undefined" ? window.location.origin : ""}/app?ref=${userReferralCode}`
                               navigator.clipboard.writeText(link)
                               setCopiedReferral(true)
-                              setStatus("✓ Referral link copied to clipboard!")
+                              setStatus("Referral link copied to clipboard!")
                               setTimeout(() => {
                                 setCopiedReferral(false)
                                 setStatus("")
@@ -1772,12 +1988,12 @@ export default function AppPage() {
                             }}
                             className="bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded font-semibold transition-all text-xs sm:text-sm whitespace-nowrap"
                           >
-                            {copiedReferral ? "✓ Copied" : "📋 Copy"}
+                            {copiedReferral ? "Copied" : "Copy"}
                           </button>
                         </div>
                         <p className="text-xs sm:text-sm text-gray-400">
                           Earn 50% commission ({formatBalance(String(Number(botPrice) / 2))} USDT) for each AI Node
-                          purchased using your code!
+                          purchased using your {selectedChainId === BASE_CHAIN.chainId ? "referral link" : "code"}!
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
                           <div className="bg-purple-900/20 border border-purple-500/20 rounded p-2 sm:p-3">
@@ -1801,25 +2017,15 @@ export default function AppPage() {
                           {Number(userInfo.pendingReferral) > 0 ? "Claim Referral Rewards" : "No Rewards to Claim"}
                         </button>
                       </div>
-                    ) : selectedChainId === BASE_CHAIN.chainId ? (
-                      // Base chain: referrals use wallet address directly — no code generation needed
-                      <div className="space-y-2 sm:space-y-3">
-                        <p className="text-xs sm:text-sm text-gray-400">
-                          On Base, your wallet address is your referral link. Share it with others to earn commissions.
-                        </p>
-                        {account && (
-                          <div className="bg-gray-800/60 rounded-lg p-3">
-                            <p className="text-xs text-gray-400 mb-1">Your referral address</p>
-                            <p className="text-xs font-mono text-purple-300 break-all">{account}</p>
-                          </div>
-                        )}
-                      </div>
                     ) : (
+                      // No referral code yet — generate one (BNB) or connect wallet (Base)
                       <div className="space-y-2 sm:space-y-3">
                         <p className="text-xs sm:text-sm text-gray-400">
-                          Generate your unique referral code to start earning commissions. You need an AI Node to
-                          create a referral link.
+                          {selectedChainId === BASE_CHAIN.chainId
+                            ? "Connect your wallet to get your referral link."
+                            : "Generate your unique referral code to start earning commissions. You need an AI Node to create a referral link."}
                         </p>
+                        {selectedChainId !== BASE_CHAIN.chainId && (
                         <button
                           onClick={generateReferralCode}
                           disabled={!userInfo.botAccess || isGeneratingReferral}
@@ -1831,6 +2037,7 @@ export default function AppPage() {
                               ? "Activate AI Node First"
                               : "Generate Referral Code"}
                         </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1865,7 +2072,8 @@ export default function AppPage() {
                 <div className="mt-8 bg-red-900/20 border border-red-500/30 rounded-lg p-6">
                   <h2 className="text-2xl font-bold text-red-300 mb-6">{"🔐 Admin Panel"}</h2>
 
-                  {/* Community Pool Balance and Admin Earnings Cards */}
+                  {/* Community Pool Balance and Admin Earnings — BNB only */}
+                  {selectedChainId !== BASE_CHAIN.chainId && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                     <div className="bg-gray-900/50 border border-purple-500/30 rounded-lg p-4">
                       <div className="text-sm text-gray-400 mb-1">Community Pool Balance</div>
@@ -1876,8 +2084,11 @@ export default function AppPage() {
                       <div className="text-2xl font-bold text-emerald-300">{formatBalance(adminEarnings)} USDT</div>
                     </div>
                   </div>
+                  )}
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                    {/* Give Free Bot — BNB only */}
+                    {selectedChainId !== BASE_CHAIN.chainId ? (
                     <div className="space-y-3 sm:space-y-4">
                       <h3 className="text-sm sm:text-base font-semibold text-red-200">Give Free AI Node</h3>
                       <input
@@ -1903,10 +2114,51 @@ export default function AppPage() {
                         <div
                           className={`p-2 rounded ${hasFreeBot ? "bg-green-900/30 text-green-300" : "bg-gray-800/30 text-gray-400"}`}
                         >
-                          {hasFreeBot ? "✓ Has free bot" : "✗ No free bot"}
+                          {hasFreeBot ? "Has free bot" : "No free bot"}
                         </div>
                       )}
                     </div>
+                    ) : (
+                    /* Base: has both giveFreeBot AND pauseUser */
+                    <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">Give Free AI Node</h3>
+                      <input
+                        type="text"
+                        placeholder="User address"
+                        value={freeBotAddress}
+                        onChange={(e) => setFreeBotAddress(e.target.value)}
+                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
+                      />
+                      <button
+                        onClick={giveFreeBotToUser}
+                        className="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded transition-all"
+                      >
+                        Give Free Bot
+                      </button>
+                      <button
+                        onClick={async () => {
+                          try {
+                            setError("")
+                            if (!freeBotAddress || !ethers.isAddress(freeBotAddress)) {
+                              setError("Please enter a valid address")
+                              return
+                            }
+                            const { matrixContract: mc } = await getFreshContracts()
+                            const tx = await mc.pauseUser(freeBotAddress)
+                            setStatus("Toggling user pause...")
+                            await tx.wait()
+                            setStatus("User pause toggled!")
+                            setFreeBotAddress("")
+                          } catch (e: any) {
+                            setError(e.message || String(e))
+                          }
+                        }}
+                        className="w-full bg-yellow-600 hover:bg-yellow-700 text-white py-2 rounded transition-all"
+                      >
+                        Pause User
+                      </button>
+                    </div>
+                    )}
 
                     <div className="space-y-3 sm:space-y-4">
                       <h3 className="text-sm sm:text-base font-semibold text-red-200">Adjust Daily Yield</h3>
@@ -1923,22 +2175,21 @@ export default function AppPage() {
                       </div>
                       <button
                         onClick={async () => {
-                          if (!matrix || !newDailyYield) return
+                          if (!newDailyYield) return
                           try {
-                            // Convert percentage to basis points (0.55% -> 55 BP)
                             const bp = Math.floor(Number.parseFloat(newDailyYield) * 100)
                             if (isNaN(bp) || bp <= 0) throw new Error("Invalid yield rate")
-
                             setStatus(`Updating yield to ${newDailyYield}% (${bp} BP)...`)
-                            const tx = await matrix.setDailyRateBp(bp)
+                            const { matrixContract: mc, liveChain } = await getFreshContracts()
+                            const tx = liveChain.chainId === BASE_CHAIN.chainId
+                              ? await mc.setDailyROI(bp)
+                              : await mc.setDailyRateBp(bp)
                             await tx.wait()
-
                             setDailyYield(newDailyYield)
                             setNewDailyYield("")
                             setStatus("Yield rate updated successfully!")
                             setTimeout(() => setStatus(""), 3000)
                           } catch (e: any) {
-                            console.error("[v0] Yield update error:", e)
                             setError(e.message || "Failed to update yield rate")
                             setTimeout(() => setError(""), 5000)
                           }
@@ -1961,8 +2212,10 @@ export default function AppPage() {
                       <button
                         onClick={async () => {
                           try {
-                            const amt = ethers.parseUnits(newBotPrice, USDT_DECIMALS)
-                            const tx = await matrix.setBotPrice(amt)
+                            if (!newBotPrice) return
+                            const { matrixContract: mc, liveChain } = await getFreshContracts()
+                            const amt = ethers.parseUnits(newBotPrice, liveChain.usdtDecimals)
+                            const tx = await mc.setBotPrice(amt)
                             setStatus("Setting node price...")
                             await tx.wait()
                             setStatus("Bot price updated!")
@@ -1990,8 +2243,10 @@ export default function AppPage() {
                       <button
                         onClick={async () => {
                           try {
-                            const amt = ethers.parseUnits(newMinDeposit, USDT_DECIMALS)
-                            const tx = await matrix.setMinDeposit(amt)
+                            if (!newMinDeposit) return
+                            const { matrixContract: mc, liveChain } = await getFreshContracts()
+                            const amt = ethers.parseUnits(newMinDeposit, liveChain.usdtDecimals)
+                            const tx = await mc.setMinDeposit(amt)
                             setStatus("Setting min deposit...")
                             await tx.wait()
                             setStatus("Min deposit updated!")
@@ -2006,6 +2261,47 @@ export default function AppPage() {
                         Update Min Deposit
                       </button>
                     </div>
+
+                    {/* Set Max Deposit — Base chain only (MatrixAIV2 has setMaxDeposit) */}
+                    {selectedChainId === BASE_CHAIN.chainId && (
+                    <div className="space-y-3 sm:space-y-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-red-200">
+                        Set Max Deposit
+                        {Number(maxDeposit) > 0 && (
+                          <span className="ml-2 text-xs text-gray-400 font-normal">
+                            (Current: {formatBalance(maxDeposit)} USDT)
+                          </span>
+                        )}
+                      </h3>
+                      <input
+                        type="number"
+                        placeholder="Max deposit (USDT)"
+                        value={newMaxDeposit}
+                        onChange={(e) => setNewMaxDeposit(e.target.value)}
+                        className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
+                      />
+                      <button
+                        onClick={async () => {
+                          try {
+                            if (!newMaxDeposit) return
+                            const { matrixContract: mc, liveChain } = await getFreshContracts()
+                            const amt = ethers.parseUnits(newMaxDeposit, liveChain.usdtDecimals)
+                            const tx = await mc.setMaxDeposit(amt)
+                            setStatus("Setting max deposit...")
+                            await tx.wait()
+                            setStatus("Max deposit updated!")
+                            setMaxDeposit(newMaxDeposit)
+                            setNewMaxDeposit("")
+                          } catch (e: any) {
+                            setError(e.message || String(e))
+                          }
+                        }}
+                        className="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded transition-all"
+                      >
+                        Update Max Deposit
+                      </button>
+                    </div>
+                    )}
 
                     <div className="space-y-3 sm:space-y-4">
                       <h3 className="text-sm sm:text-base font-semibold text-red-200">Withdraw for Investment</h3>
@@ -2151,13 +2447,14 @@ export default function AppPage() {
                       </div>
                       <button
                         onClick={async () => {
-                          if (!matrix || !newLockDays) return
+                          if (!newLockDays) return
                           try {
                             const days = Number.parseInt(newLockDays)
                             if (isNaN(days) || days <= 0) throw new Error("Invalid number of days")
                             const seconds = days * 86400
                             setStatus(`Updating lock duration to ${days} days (${seconds} seconds)...`)
-                            const tx = await matrix.setLockDuration(seconds)
+                            const { matrixContract: mc } = await getFreshContracts()
+                            const tx = await mc.setLockDuration(seconds)
                             await tx.wait()
                             setCurrentLockDuration(String(days))
                             setNewLockDays("")
@@ -2202,6 +2499,8 @@ export default function AppPage() {
 
                     <div className="space-y-3 sm:space-y-4">
                       <h3 className="text-sm sm:text-base font-semibold text-red-200">Emergency Withdraw</h3>
+                      {/* BNB requires a recipient address; Base sends to admin automatically */}
+                      {selectedChainId !== BASE_CHAIN.chainId && (
                       <input
                         type="text"
                         placeholder="Recipient address"
@@ -2209,6 +2508,7 @@ export default function AppPage() {
                         onChange={(e) => setEmergencyWithdrawAddress(e.target.value)}
                         className="w-full bg-gray-800 border border-red-500/30 rounded px-3 py-2 text-sm sm:text-base text-white"
                       />
+                      )}
                       <button
                         onClick={emergencyWithdraw}
                         className="w-full bg-red-700 hover:bg-red-800 text-white py-2 rounded transition-all"
@@ -2414,6 +2714,32 @@ export default function AppPage() {
           )}
         </main>
       </div>
+
+      {/* Fixed bottom toast — transaction confirmed */}
+      {txHash && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-emerald-900 border border-emerald-500/60 text-emerald-200 px-4 py-3 rounded-xl shadow-2xl max-w-sm w-full mx-4">
+          <div className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold">Transaction Confirmed</p>
+            <p className="text-xs text-emerald-400 truncate font-mono">{txHash}</p>
+          </div>
+          <a
+            href={`${activeChain.explorerUrl}/tx/${txHash}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-emerald-300 underline underline-offset-2 shrink-0"
+          >
+            View
+          </a>
+          <button
+            onClick={() => setTxHash(null)}
+            className="text-emerald-500 hover:text-emerald-300 shrink-0 text-lg leading-none"
+            aria-label="Dismiss"
+          >
+            &times;
+          </button>
+        </div>
+      )}
     </div>
   )
 }
