@@ -1151,10 +1151,6 @@ export default function AppPage() {
       setError(clean)
     }
   }
-    } catch (e: any) {
-      setError(e.message || String(e))
-    }
-  }
 
   async function pauseRewards() {
     try {
