@@ -293,14 +293,18 @@ export default function AppPage() {
       }
       // ─────────────────────────────────────────────────────────────────────
 
+      // Use live chain config based on actual network, not React state closure
+      const liveChain = getChainConfig(chainId) ?? BNB_CHAIN
+      const liveDecimals = liveChain.usdtDecimals
+
       const {
         matrixContract,
         usdtContract,
         matrixAddress: matAddr,
         usdtAddress: usdAddr,
-      } = getContractsForChain(signer, activeChain)
+      } = getContractsForChain(signer, liveChain)
 
-      console.log("[v0] Chain:", activeChain.name, "| Contract:", matAddr, "| USDT:", usdAddr)
+      console.log("[v0] Chain:", liveChain.name, "| Contract:", matAddr, "| USDT:", usdAddr, "| Decimals:", liveDecimals)
 
       setMatrixAddress(matAddr)
       setUsdtAddress(usdAddr)
@@ -309,7 +313,7 @@ export default function AppPage() {
       
       // Wrap refreshUser in error handling
       try {
-        await refreshUser(matrixContract, usdtContract, addr, activeChain.usdtDecimals)
+        await refreshUser(matrixContract, usdtContract, addr, liveDecimals)
       } catch (refreshError) {
         console.error("[v0] Failed to refresh user data on connection:", refreshError)
         setError("Connected but failed to load data. Please refresh the page.")
@@ -326,12 +330,12 @@ export default function AppPage() {
           try {
             adminAddress = await matrixContract.admin()
           } catch {
-            adminAddress = activeChain.adminAddress ?? null
+            adminAddress = liveChain.adminAddress ?? null
           }
         }
 
         // Also check against the known hardcoded admin as a safety net
-        const knownAdmin = activeChain.adminAddress ?? null
+        const knownAdmin = liveChain.adminAddress ?? null
         const isOwnerResult =
           (adminAddress ? adminAddress.toLowerCase() === addr.toLowerCase() : false) ||
           (knownAdmin ? knownAdmin.toLowerCase() === addr.toLowerCase() : false)
@@ -339,14 +343,15 @@ export default function AppPage() {
         setIsOwner(isOwnerResult)
       } catch (ownerError) {
         // Final fallback: hardcoded admin address from chain config
-        const fallback = activeChain.adminAddress
+        const fallback = liveChain.adminAddress
         setIsOwner(fallback ? fallback.toLowerCase() === addr.toLowerCase() : false)
       }
 
       // Load contract data with error handling for each call
       try {
         const currentBotPrice = await matrixContract.botPrice()
-        setBotPrice(fromUnits(currentBotPrice, activeChain.usdtDecimals))
+        setBotPrice(fromUnits(currentBotPrice, liveDecimals))
+        console.log("[v0] Bot price raw:", currentBotPrice.toString(), "| Formatted:", fromUnits(currentBotPrice, liveDecimals))
       } catch (error) {
         console.log("[v0] Could not fetch botPrice, using default:", error)
         setBotPrice("0.10")
@@ -354,7 +359,7 @@ export default function AppPage() {
 
       try {
         const currentMinDeposit = await matrixContract.minDeposit()
-        setMinDeposit(fromUnits(currentMinDeposit, activeChain.usdtDecimals))
+        setMinDeposit(fromUnits(currentMinDeposit, liveDecimals))
       } catch (error) {
         console.log("[v0] Could not fetch minDeposit, using default:", error)
         setMinDeposit("100")
@@ -1151,10 +1156,6 @@ export default function AppPage() {
       setError(clean)
     }
   }
-    } catch (e: any) {
-      setError(e.message || String(e))
-    }
-  }
 
   async function pauseRewards() {
     try {
@@ -1862,25 +1863,52 @@ export default function AppPage() {
                     )}
                   </div>
 
-                  {/* Referral Stats Card */}
+                  {/* Leadership Dashboard */}
                   {userReferralCode && (
-                    <div className="bg-gradient-to-br from-purple-900/40 to-pink-900/40 border border-purple-500/40 rounded-lg p-3 sm:p-4 mb-3 sm:mb-4">
-                      <h3 className="text-base sm:text-lg font-bold text-purple-300 mb-3 sm:mb-4">
-                        📊 Your Referral Performance
+                    <div className="bg-gradient-to-br from-indigo-900/40 to-purple-900/40 border border-indigo-500/40 rounded-lg p-3 sm:p-4 mb-3 sm:mb-4">
+                      <h3 className="text-base sm:text-lg font-bold text-indigo-300 mb-3 sm:mb-4 flex items-center gap-2">
+                        <span>{"🏆"}</span>
+                        <span>Leadership Dashboard</span>
                       </h3>
+                      
+                      {/* Daily Bonus Info */}
+                      <div className="bg-gradient-to-r from-emerald-900/30 to-teal-900/30 border border-emerald-500/30 rounded-lg p-3 sm:p-4 mb-3">
+                        <div className="flex items-start gap-3">
+                          <div className="text-2xl">{"💎"}</div>
+                          <div className="flex-1">
+                            <div className="text-sm font-semibold text-emerald-300 mb-1">0.1% Daily Referral Bonus</div>
+                            <p className="text-xs text-gray-400">
+                              Earn an additional 0.1% daily bonus on all deposits made by your downline referrals. 
+                              The more your team deposits, the more you earn passively every day!
+                            </p>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 mt-3">
+                          <div className="bg-emerald-900/20 border border-emerald-500/20 rounded p-2 text-center">
+                            <div className="text-xs text-gray-400">Team Size</div>
+                            <div className="text-lg font-bold text-emerald-200">{referralDownline.length}</div>
+                          </div>
+                          <div className="bg-emerald-900/20 border border-emerald-500/20 rounded p-2 text-center">
+                            <div className="text-xs text-gray-400">Daily Bonus Rate</div>
+                            <div className="text-lg font-bold text-emerald-200">0.1%</div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Referral Stats */}
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
                         <div className="bg-purple-900/30 border border-purple-500/30 rounded-lg p-3 sm:p-4 text-center hover:border-purple-500/60 transition-colors">
                           <div className="text-xs sm:text-sm text-gray-400 mb-1">Active Referrals</div>
                           <div className="text-2xl sm:text-3xl font-bold text-purple-200">{referralCount}</div>
-                          <div className="text-xs text-gray-500 mt-1">Users</div>
+                          <div className="text-xs text-gray-500 mt-1">Direct Users</div>
                         </div>
                         <div className="bg-purple-900/30 border border-purple-500/30 rounded-lg p-3 sm:p-4 text-center hover:border-purple-500/60 transition-colors">
                           <div className="text-xs sm:text-sm text-gray-400 mb-1">Commission Rate</div>
                           <div className="text-2xl sm:text-3xl font-bold text-pink-200">50%</div>
-                          <div className="text-xs text-gray-500 mt-1">Per Sale</div>
+                          <div className="text-xs text-gray-500 mt-1">Per AI Node</div>
                         </div>
                         <div className="bg-purple-900/30 border border-purple-500/30 rounded-lg p-3 sm:p-4 text-center hover:border-purple-500/60 transition-colors">
-                          <div className="text-xs sm:text-sm text-gray-400 mb-1">Potential Earnings</div>
+                          <div className="text-xs sm:text-sm text-gray-400 mb-1">Earned from Sales</div>
                           <div className="text-2xl sm:text-3xl font-bold text-emerald-200">
                             {formatBalance(String(referralCount * (Number(botPrice) / 2)))}
                           </div>
@@ -1894,9 +1922,12 @@ export default function AppPage() {
                   {userReferralCode && (
                     <div className="col-span-1 md:col-span-2 w-full bg-purple-900/20 border border-purple-500/30 rounded-lg p-3 sm:p-4 mb-3 sm:mb-4">
                       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-3">
-                        <h3 className="text-base sm:text-lg font-bold text-purple-300">
-                          Your Referral Downline
-                        </h3>
+                        <div>
+                          <h3 className="text-base sm:text-lg font-bold text-purple-300">
+                            Your Referral Downline
+                          </h3>
+                          <p className="text-xs text-gray-500">Earn 0.1% daily on their deposits</p>
+                        </div>
                         <button
                           onClick={() => matrix && account && fetchReferralDownline(matrix, account)}
                           disabled={isLoadingDownline}
@@ -2026,25 +2057,40 @@ export default function AppPage() {
                         </button>
                       </div>
                     ) : (
-                      // No referral code yet — generate one (BNB) or connect wallet (Base)
+                      // No referral code yet — generate one (BNB) or activate link (Base)
                       <div className="space-y-2 sm:space-y-3">
                         <p className="text-xs sm:text-sm text-gray-400">
                           {selectedChainId === BASE_CHAIN.chainId
-                            ? "Connect your wallet to get your referral link."
+                            ? "Activate your referral link to start earning 50% commissions on every AI Node purchase!"
                             : "Generate your unique referral code to start earning commissions. You need an AI Node to create a referral link."}
                         </p>
-                        {selectedChainId !== BASE_CHAIN.chainId && (
-                        <button
-                          onClick={generateReferralCode}
-                          disabled={!userInfo.botAccess || isGeneratingReferral}
-                          className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2 rounded font-semibold transition-all text-xs sm:text-sm"
-                        >
-                          {isGeneratingReferral
-                            ? "Generating..."
-                            : !userInfo.botAccess
-                              ? "Activate AI Node First"
-                              : "Generate Referral Code"}
-                        </button>
+                        {selectedChainId === BASE_CHAIN.chainId ? (
+                          <button
+                            onClick={() => {
+                              if (account) {
+                                setUserReferralCode(account)
+                                setStatus("Referral link activated! Share it to earn 50% commission on every AI Node purchase.")
+                                setTimeout(() => setStatus(""), 5000)
+                              }
+                            }}
+                            disabled={!account}
+                            className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 disabled:from-gray-600 disabled:to-gray-600 disabled:cursor-not-allowed text-white py-3 rounded-lg font-semibold transition-all text-sm flex items-center justify-center gap-2"
+                          >
+                            <span>{"🎉"}</span>
+                            <span>Generate My Referral Link</span>
+                          </button>
+                        ) : (
+                          <button
+                            onClick={generateReferralCode}
+                            disabled={!userInfo.botAccess || isGeneratingReferral}
+                            className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white py-2 rounded font-semibold transition-all text-xs sm:text-sm"
+                          >
+                            {isGeneratingReferral
+                              ? "Generating..."
+                              : !userInfo.botAccess
+                                ? "Activate AI Node First"
+                                : "Generate Referral Code"}
+                          </button>
                         )}
                       </div>
                     )}
