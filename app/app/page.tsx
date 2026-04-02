@@ -1231,6 +1231,14 @@ export default function AppPage() {
   }
 
   async function giveFreeBotToUser() {
+    // giveFreeBot exists on BOTH Base and BNB chains
+    try {
+      setError("")
+      setStatus("")
+      if (!freeBotAddress || !ethers.isAddress(freeBotAddress)) {
+        setError("Please enter a valid address")
+        return
+      }
       const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
       setStatus("Giving free bot...")
       const tx = await mc.giveFreeBot(freeBotAddress)
