@@ -972,10 +972,10 @@ export default function AppPage() {
         )
       }
 
-      // 2. Bot must be active — deposit() reverts silently if not
+      // 2. Bot must be active — only check on Base (BNB users struct is different)
       if (liveChain.chainId === BASE_CHAIN.chainId) {
-        const userState = await mc.users(account)
-        if (!userState.botActive) {
+        const userState = await mc.users(account).catch(() => null)
+        if (!userState || !userState.botActive) {
           throw new Error(
             "You must activate an AI Node before depositing. Please purchase an AI Node first.",
           )
@@ -985,7 +985,7 @@ export default function AppPage() {
         }
       }
 
-      // 3. minDeposit — read live from contract, not stale React state
+      // 3. min/max deposit — read live from contract
       const [onChainMin, onChainMax] = await Promise.all([
         mc.minDeposit().catch(() => BigInt(0)),
         mc.maxDeposit ? mc.maxDeposit().catch(() => BigInt(0)) : Promise.resolve(BigInt(0)),
@@ -1040,10 +1040,10 @@ export default function AppPage() {
       const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
       const decimals = liveChain.usdtDecimals
 
-      // ── Pre-flight: bot must NOT already be active ────────────────────────
+      // ── Pre-flight: bot must NOT already be active (Base only) ───────────
       if (liveChain.chainId === BASE_CHAIN.chainId) {
-        const userState = await mc.users(account)
-        if (userState.botActive) {
+        const userState = await mc.users(account).catch(() => null)
+        if (userState && userState.botActive) {
           throw new Error("Your AI Node is already active. You cannot purchase it again.")
         }
       }
@@ -1106,10 +1106,12 @@ export default function AppPage() {
       setStatus("")
       const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
 
-      // Pre-flight: check pending profit is non-zero before sending tx
-      const pending = await mc.pendingProfit(account).catch(() => BigInt(0))
-      if (BigInt(pending) === BigInt(0)) {
-        throw new Error("No profit available to claim yet.")
+      // Pre-flight: pendingProfit() only exists on Base ABI — skip check on BNB
+      if (liveChain.chainId === BASE_CHAIN.chainId) {
+        const pending = await mc.pendingProfit(account).catch(() => BigInt(0))
+        if (BigInt(pending) === BigInt(0)) {
+          throw new Error("No profit available to claim yet.")
+        }
       }
 
       const tx = await mc.claimProfit()
@@ -1133,13 +1135,15 @@ export default function AppPage() {
       setStatus("")
       const { matrixContract: mc, usdtContract: uc, liveChain } = await getFreshContracts()
 
-      // Pre-flight: check referral balance before sending tx
-      const refBal = liveChain.chainId === BASE_CHAIN.chainId
-        ? (await mc.users(account).catch(() => null))?.referralBalance ?? BigInt(0)
-        : await mc.referralPending(account).catch(() => BigInt(0))
-      if (BigInt(refBal) === BigInt(0)) {
-        throw new Error("No referral earnings available to claim yet.")
+      // Pre-flight: check referral balance — method differs by chain
+      if (liveChain.chainId === BASE_CHAIN.chainId) {
+        // Base: users(address).referralBalance
+        const userState = await mc.users(account).catch(() => null)
+        if (!userState || BigInt(userState.referralBalance) === BigInt(0)) {
+          throw new Error("No referral earnings available to claim yet.")
+        }
       }
+      // BNB: no pre-flight — referralPending exists but let contract decide
 
       const tx = await mc.claimReferral()
       setStatus("Claiming referral...")
