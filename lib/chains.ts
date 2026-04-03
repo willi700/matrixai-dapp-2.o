@@ -28,12 +28,6 @@ export interface ChainConfig {
   color: string
   /** Is this chain currently live/deployed? */
   isLive: boolean
-  /**
-   * Known admin/owner wallet address for this chain.
-   * Used as a fallback if the on-chain owner()/admin() call fails.
-   * Always compared lowercase.
-   */
-  adminAddress?: string
 }
 
 /**
@@ -74,7 +68,6 @@ export const BASE_CHAIN: ChainConfig = {
   chainIdHex: "0x2105",
   color: "#0052FF", // Base blue
   isLive: true,
-  adminAddress: "0x45B134b423F6b37B4940C680E54d1815bb4007Bc",
 }
 
 export const SUPPORTED_CHAINS: Record<SupportedChainId, ChainConfig> = {
