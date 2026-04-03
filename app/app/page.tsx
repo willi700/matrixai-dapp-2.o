@@ -5,7 +5,8 @@ import { useState, useEffect } from "react"
 import { getContractsForChain, fromUnits } from "@/lib/contract"
 import { ethers } from "ethers"
 import Link from "next/link"
-import { BNB_CHAIN, getChainConfig } from "@/lib/chains"
+import { BNB_CHAIN, BASE_CHAIN, getChainConfig, isSupportedChain } from "@/lib/chains"
+import type { ChainConfig, SupportedChainId } from "@/lib/chains"
 
 interface UserInfo {
   stakeAmount: string
@@ -17,14 +18,18 @@ interface UserInfo {
 }
 
 export default function AppPage() {
-  // ── BNB Chain Only ─────────────────────────────────────────────────────
-  const activeChain = BNB_CHAIN
+  // ── Multi-chain state ─────────────────────────────────────────────────────
+  // selectedChainId is the chain the user has CHOSEN in the UI toggle.
+  // activeChain is the resolved config for that chain.
+  // These are completely isolated from each other — switching clears all state.
+  const [selectedChainId, setSelectedChainId] = useState<SupportedChainId>(BNB_CHAIN.chainId)
+  const activeChain: ChainConfig = getChainConfig(selectedChainId) ?? BNB_CHAIN
 
-  // ── Constants ──
-  const MAINNET_CHAIN_ID = BNB_CHAIN.chainId
-  const MAINNET_MATRIXAI_ADDRESS = BNB_CHAIN.contractAddress
-  const MAINNET_USDT_ADDRESS = BNB_CHAIN.usdtAddress
-  const USDT_DECIMALS = BNB_CHAIN.usdtDecimals
+  // ── Legacy constants kept for backwards-compat with any remaining references ──
+  const MAINNET_CHAIN_ID = activeChain.chainId
+  const MAINNET_MATRIXAI_ADDRESS = activeChain.contractAddress
+  const MAINNET_USDT_ADDRESS = activeChain.usdtAddress
+  const USDT_DECIMALS = activeChain.usdtDecimals
 
   // ── State that resets on chain switch ────────────────────────────────────
 
@@ -101,13 +106,84 @@ export default function AppPage() {
   const [showWhatsAppPrompt, setShowWhatsAppPrompt] = useState(false)
 
   const [loading, setLoading] = useState(true)
-
   const [txHash, setTxHash] = useState<string | null>(null)
   const [newMaxDeposit, setNewMaxDeposit] = useState("")
+  const [isSwitchingNetwork, setIsSwitchingNetwork] = useState(false)
 
   // Admin check is now determined by isOwner state, assuming is owner is set correctly
   const isAdmin = isOwner
 
+  // ── Chain switching ───────────────────────────────────────────────────────
+  // Switching chains resets ALL contract state to prevent cross-chain contamination.
+  // BNB funds/state are never visible when Base is selected and vice-versa.
+  async function handleChainSwitch(chainId: SupportedChainId) {
+    if (chainId === selectedChainId) return
+    setIsSwitchingNetwork(true)
+
+    // Reset all contract and user state — total isolation between chains
+    setMatrix(null)
+    setUsdt(null)
+    setMatrixAddress("")
+    setUsdtAddress("")
+    setAccount(null)
+    setUserInfo({
+      stakeAmount: "0",
+      withdrawableStakeProfit: "0",
+      pendingReferral: "0",
+      lockEnd: 0,
+      botAccess: false,
+      claimedReferral: "0",
+    })
+    setBotPrice("0")
+    setMinDeposit("0")
+    setIsOwner(false)
+    setWalletBalance("0")
+    setReferralCount(0")
+    setUserReferralCode("")
+    setTotalStaked("0")
+    setCurrentChainId(null)
+    setIsCorrectNetwork(true)
+    setError("")
+    setStatus("")
+    setContractValidationError(null)
+    setReferralDownline([])
+    setLeaderboardData([])
+
+    setSelectedChainId(chainId)
+
+    // If wallet is connected, ask it to switch networks too
+    if (typeof window !== "undefined" && window.ethereum) {
+      const targetChain = getChainConfig(chainId)
+      if (targetChain) {
+        try {
+          await window.ethereum.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: targetChain.chainIdHex }],
+          })
+        } catch (switchErr: any) {
+          // Chain not added to wallet yet — add it
+          if (switchErr.code === 4902) {
+            try {
+              await window.ethereum.request({
+                method: "wallet_addEthereumChain",
+                params: [{
+                  chainId: targetChain.chainIdHex,
+                  chainName: targetChain.name,
+                  nativeCurrency: { name: targetChain.nativeCurrency, symbol: targetChain.nativeCurrency, decimals: 18 },
+                  rpcUrls: [targetChain.rpcUrl],
+                  blockExplorerUrls: [targetChain.explorerUrl],
+                }],
+              })
+            } catch (addErr) {
+              console.error("[v0] Failed to add chain to wallet:", addErr)
+            }
+          }
+        }
+      }
+    }
+
+    setIsSwitchingNetwork(false)
+  }
   useEffect(() => {
     if (typeof window !== "undefined") {
       const checkMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
@@ -209,16 +285,14 @@ export default function AppPage() {
       // Use live chain config from actual network
       const liveChain = getChainConfig(chainId) ?? BNB_CHAIN
       const decimals = liveChain.usdtDecimals
-
       const {
         matrixContract,
         usdtContract,
         matrixAddress: matAddr,
         usdtAddress: usdAddr,
-      } = getContractsForChain(signer, liveChain)
+      } = getContractsForChain(signer, activeChain)
 
-      console.log("[v0] Chain:", liveChain.name, "| Decimals:", decimals, "| Contract:", matAddr)
-
+      console.log("[v0] Chain:", activeChain.name, "| Decimals:", decimals, "| Contract:", matAddr, "| USDT:", usdAddr)
       setMatrixAddress(matAddr)
       setUsdtAddress(usdAddr)
       setMatrix(matrixContract)
@@ -226,13 +300,13 @@ export default function AppPage() {
       
       // Wrap refreshUser in error handling
       try {
-        await refreshUser(matrixContract, usdtContract, addr, decimals)
+        await refreshUser(matrixContract, usdtContract, addr, activeChain.usdtDecimals)
       } catch (refreshError) {
         console.error("[v0] Failed to refresh user data on connection:", refreshError)
         setError("Connected but failed to load data. Please refresh the page.")
       }
 
-      // Check if owner/admin - BNB uses owner(), Base uses admin()
+      // Check if owner/admin - supports multiple contract patterns across chains
       try {
         let adminAddr: string | null = null
         try {
@@ -241,32 +315,37 @@ export default function AppPage() {
           try {
             adminAddr = await matrixContract.admin()
           } catch {
-            adminAddr = liveChain.adminAddress ?? null
+            adminAddr = activeChain.adminAddress ?? null
           }
         }
-        const knownAdmin = liveChain.adminAddress ?? null
+
+        const knownAdmin = activeChain.adminAddress ?? null
+
         const isOwnerResult =
           (adminAddr ? adminAddr.toLowerCase() === addr.toLowerCase() : false) ||
           (knownAdmin ? knownAdmin.toLowerCase() === addr.toLowerCase() : false)
+
         setIsOwner(isOwnerResult)
-        console.log("[v0] Is owner:", isOwnerResult)
+        console.log("[v0] Is owner:", isOwnerResult, "Admin address:", adminAddr)
       } catch (ownerError) {
-        const fallback = liveChain.adminAddress
+        const fallback = activeChain.adminAddress
         setIsOwner(fallback ? fallback.toLowerCase() === addr.toLowerCase() : false)
+        console.log("[v0] Fallback owner check used")
+      }
       }
 
       // Load contract data with error handling for each call
       try {
         const currentBotPrice = await matrixContract.botPrice()
-        setBotPrice(fromUnits(currentBotPrice, decimals))
+        setBotPrice(fromUnits(currentBotPrice, activeChain.usdtDecimals))
       } catch (error) {
         console.log("[v0] Could not fetch botPrice, using default:", error)
-        setBotPrice("47")
+        setBotPrice("0.10")
       }
 
       try {
         const currentMinDeposit = await matrixContract.minDeposit()
-        setMinDeposit(fromUnits(currentMinDeposit, decimals))
+        setMinDeposit(fromUnits(currentMinDeposit, activeChain.usdtDecimals))
       } catch (error) {
         console.log("[v0] Could not fetch minDeposit, using default:", error)
         setMinDeposit("100")
@@ -291,6 +370,19 @@ export default function AppPage() {
         setIsRewardsPaused(false)
       }
 
+      // Check current network
+      const network = await browserProvider.getNetwork()
+      const chainId = Number(network.chainId)
+      console.log("[v0] Current chain ID:", chainId, "Expected:", MAINNET_CHAIN_ID)
+      setCurrentChainId(chainId)
+      const isCorrect = chainId === MAINNET_CHAIN_ID
+      setIsCorrectNetwork(isCorrect)
+
+      if (!isCorrect) {
+        setShowNetworkWarning(true)
+        setIsConnecting(false)
+        return
+      }
       // Load user data
       const validationSuccess = await validateContract(matrixContract, usdtContract, matAddr, addr)
 
@@ -544,7 +636,47 @@ export default function AppPage() {
 
   async function refreshUser(mat: any, usdtContract: any, addr: string, decimals = 18) {
     try {
-      // ── BNB chain path ─────────────────────────────────────────────────────
+      // ── Base chain path ────────────────────────────────────────────────────
+      // Base contract exposes a users(address) struct + pendingProfit(address).
+      // It has no depositBalance/referralPending/dailyRateBp/etc.
+      if (activeChain.chainId === BASE_CHAIN.chainId) {
+        const userStruct = await mat.users(addr)
+        const pendingProfitRaw = await mat.pendingProfit(addr)
+        const usdtBalance = await usdtContract.balanceOf(addr)
+        const platformTotalStaked = await mat.totalStaked()
+        const dailyROIRaw = await mat.dailyROI()
+
+        setHasFreeBot(null) // Not applicable on Base
+        setReferralCount(0) // No referralCount on Base
+        setUserReferralCode("") // No referral codes on Base
+
+        setWalletBalance(fromUnits(usdtBalance, activeChain.usdtDecimals))
+        setTotalStaked(fromUnits(platformTotalStaked, activeChain.usdtDecimals))
+        // dailyROI is in basis points (e.g. 170 = 1.70%)
+        setDailyYield((Number(dailyROIRaw) / 100).toFixed(2))
+
+        setUserInfo({
+          stakeAmount: fromUnits(userStruct.deposit, activeChain.usdtDecimals),
+          withdrawableStakeProfit: fromUnits(pendingProfitRaw, activeChain.usdtDecimals),
+          pendingReferral: fromUnits(userStruct.referralBalance, activeChain.usdtDecimals),
+          lockEnd: 0, // Base contract does not enforce a lock end timestamp
+          botAccess: isOwner ? true : Boolean(userStruct.botActive),
+          claimedReferral: "0",
+        })
+
+        if (isOwner) {
+          try {
+            const lockDur = await mat.lockDuration()
+            const lockDays = Math.round(Number(lockDur) / 86400)
+            setCurrentLockDuration(String(lockDays))
+          } catch {}
+        }
+
+        fetchLeaderboard(mat, savedDividend)
+        return
+      }
+
+      // ── BNB chain path (MatrixAIEnhanced — unchanged) ─────────────────────
       const balance = await mat.depositBalance(addr)
       const refPending = await mat.referralPending(addr)
       const lastClaim = await mat.lastProfitClaim(addr)
@@ -553,7 +685,7 @@ export default function AppPage() {
       const usdtBalance = await usdtContract.balanceOf(addr)
       const refCount = await mat.referralCount(addr)
       const userRefCode = await mat.referralCodeOf(addr)
-      const platformTotalStaked = await mat.totalStaked()
+// nothing to add here, remove conflict markers
       let hasBot = false
 
       setDailyYield((Number(dailyRate) / 100).toFixed(2))
@@ -562,11 +694,11 @@ export default function AppPage() {
       if (isOwner) {
         try {
           const communityPool = await mat.communityPoolBalance()
-          setCommunityPoolBalance(fromUnits(communityPool, decimals))
+          setCommunityPoolBalance(fromUnits(communityPool, activeChain.usdtDecimals))
         } catch {}
         try {
           const adminEarningsData = await mat.adminEarnings()
-          setAdminEarnings(fromUnits(adminEarningsData, decimals))
+          setAdminEarnings(fromUnits(adminEarningsData, activeChain.usdtDecimals))
         } catch {}
         try {
           const lockDur = await mat.lockDuration()
@@ -590,12 +722,12 @@ export default function AppPage() {
         const numerator = principal * BigInt(dailyRate) * BigInt(elapsed)
         const denominator = BigInt(10000) * BigInt(86400)
         const profit = numerator / denominator
-        accruedProfit = fromUnits(profit, decimals)
+
       }
 
       const depositTimeNum = Number(depositTime)
       const lockEnd = depositTimeNum > 0 ? depositTimeNum + 180 * 24 * 60 * 60 : 0
-
+        accruedProfit = fromUnits(profit, activeChain.usdtDecimals)
       const hasBotAccess = isOwner ? true : Boolean(hasBot)
 
       const newUserInfo = {
@@ -773,8 +905,7 @@ export default function AppPage() {
       const receipt = await tx.wait()
       setTxHash(receipt.hash)
       setStatus("Deposit successful")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
-    } catch (e: any) {
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
       setError(e.message || String(e))
     }
   }
@@ -797,9 +928,19 @@ export default function AppPage() {
 
       setStatus("Step 2/2: Activating AI Node... (confirm in wallet)")
 
-      // BNB contract: buyBot(string refCode)
-      const refCode = referralCode || ""
-      const tx = await matrix.buyBot(refCode)
+      let tx
+      if (selectedChainId === BASE_CHAIN.chainId) {
+        // Base contract: buyBot(address referrer) — referral is a wallet address or zero
+        const referrerAddress =
+          referralCode && ethers.isAddress(referralCode)
+            ? referralCode
+            : "0x0000000000000000000000000000000000000000"
+        tx = await matrix.buyBot(referrerAddress)
+      } else {
+        // BNB contract: buyBot(string refCode)
+        const refCode = referralCode || ""
+        tx = await matrix.buyBot(refCode)
+      }
 
       setStatus("Step 2/2: Waiting for transaction confirmation...")
       const receipt = await tx.wait()
@@ -824,7 +965,7 @@ export default function AppPage() {
       const receipt = await tx.wait()
       setTxHash(receipt.hash)
       setStatus("Claimed successfully")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -839,7 +980,7 @@ export default function AppPage() {
       const receipt = await tx.wait()
       setTxHash(receipt.hash)
       setStatus("Referral claimed successfully")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -971,7 +1112,7 @@ export default function AppPage() {
       setTxHash(receipt.hash)
       setStatus("Stake withdrawn successfully!")
       setWithdrawAmount("")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -981,7 +1122,10 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      const tx = await matrix.pauseContract()
+      // Base contract uses pauseWithdrawals(); BNB uses pauseContract()
+      const tx = selectedChainId === BASE_CHAIN.chainId
+        ? await matrix.pauseWithdrawals()
+        : await matrix.pauseContract()
       setStatus("Pausing contract...")
       await tx.wait()
       setStatus("Contract paused!")
@@ -995,7 +1139,10 @@ export default function AppPage() {
     try {
       setError("")
       setStatus("")
-      const tx = await matrix.resumeContract()
+      // Base contract uses resumeWithdrawals(); BNB uses resumeContract()
+      const tx = selectedChainId === BASE_CHAIN.chainId
+        ? await matrix.resumeWithdrawals()
+        : await matrix.resumeContract()
       setStatus("Resuming contract...")
       await tx.wait()
       setStatus("Contract resumed!")
@@ -1006,6 +1153,8 @@ export default function AppPage() {
   }
 
   async function generateReferralCode() {
+    // generateReferralCode is a BNB-only feature (MatrixAIEnhanced)
+    if (selectedChainId === BASE_CHAIN.chainId) return
     if (isGeneratingReferral) return
 
     try {
@@ -1089,12 +1238,53 @@ export default function AppPage() {
       <div className="matrix-rain" />
       <div className="matrix-overlay" />
 
-
+      {/* ── Base Chain: Contract Not Yet Deployed ──────────────────────────────
+           This overlay is shown when the user selects Base but the contract
+           address is still the zero address. Remove this block and set
+           BASE_CHAIN.isLive = true in lib/chains.ts once you deploy on Base.
+      */}
+      {selectedChainId === BASE_CHAIN.chainId && !BASE_CHAIN.isLive && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md">
+          <div className="max-w-md w-full mx-4 bg-gray-900 border-2 rounded-2xl p-8 text-center shadow-2xl"
+            style={{ borderColor: BASE_CHAIN.color + "66" }}>
+            <div
+              className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"
+              style={{ backgroundColor: BASE_CHAIN.color + "22", border: `2px solid ${BASE_CHAIN.color}66` }}
+            >
+              <span className="text-3xl font-black" style={{ color: BASE_CHAIN.color }}>B</span>
+            </div>
+            <h2 className="text-2xl font-bold text-white mb-2">Base Network</h2>
+            <p className="text-gray-400 mb-6 leading-relaxed">
+              The RAVO staking contract is being deployed on Base. Your BNB Smart Chain funds and positions are completely safe and unaffected.
+            </p>
+            <div className="bg-gray-800/60 rounded-xl p-4 mb-6 text-left space-y-2">
+              <div className="flex items-center gap-2 text-sm">
+                <span className="w-2 h-2 rounded-full bg-green-500" />
+                <span className="text-gray-300">BNB Smart Chain — Live & Active</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm">
+                <span className="w-2 h-2 rounded-full bg-yellow-500 animate-pulse" />
+                <span className="text-gray-300">Base Network — Deploying Soon</span>
+              </div>
+            </div>
+            <button
+              onClick={() => handleChainSwitch(BNB_CHAIN.chainId)}
+              className="w-full py-3 rounded-xl font-semibold text-white transition-all hover:opacity-90"
+              style={{ backgroundColor: BNB_CHAIN.color + "cc" }}
+            >
+              Switch Back to BNB Chain
+            </button>
+          </div>
+        </div>
+      )}
       <div className="relative z-10">
         <Header
           account={account}
           connect={connect}
           disconnect={() => setAccount(null)}
+          activeChainId={selectedChainId}
+          onChainSwitch={handleChainSwitch}
+          isSwitchingNetwork={isSwitchingNetwork}
         />
 
         <div className="max-w-5xl mx-auto px-6 pt-4">
@@ -1441,7 +1631,10 @@ export default function AppPage() {
                       </div>
                     </div>
 
-                    {/* Withdraw Stake */}
+                    {/* Withdraw Stake — BNB only (Base contract has no withdrawStake) */}
+                    {selectedChainId !== BASE_CHAIN.chainId && (
+                      {/* your Withdraw Stake button JSX here */}
+                    )}
                     <div className="bg-gray-900/50 border border-orange-500/30 rounded-lg p-3 sm:p-4">
                       <h3 className="text-base sm:text-lg font-bold text-orange-300 mb-2 sm:mb-3">
                         {"Withdraw Stake"}
@@ -1465,6 +1658,7 @@ export default function AppPage() {
                         </button>
                       </div>
                     </div>
+                    )}
                   </div>
 
                   {/* Referral Stats Card */}
@@ -1629,6 +1823,19 @@ export default function AppPage() {
                         >
                           {Number(userInfo.pendingReferral) > 0 ? "Claim Referral Rewards" : "No Rewards to Claim"}
                         </button>
+                      </div>
+                    ) : selectedChainId === BASE_CHAIN.chainId ? (
+                      // Base chain: referrals use wallet address directly — no code generation needed
+                      <div className="space-y-2 sm:space-y-3">
+                        <p className="text-xs sm:text-sm text-gray-400">
+                          On Base, your wallet address is your referral link. Share it with others to earn commissions.
+                        </p>
+                        {account && (
+                          <div className="bg-gray-800/60 rounded-lg p-3">
+                            <p className="text-xs text-gray-400 mb-1">Your referral address</p>
+                            <p className="text-xs font-mono text-purple-300 break-all">{account}</p>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="space-y-2 sm:space-y-3">
@@ -2230,7 +2437,6 @@ export default function AppPage() {
           )}
         </main>
       </div>
-
       {/* Fixed bottom toast - transaction confirmed */}
       {txHash && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-emerald-900 border border-emerald-500/60 text-emerald-200 px-4 py-3 rounded-xl shadow-2xl max-w-sm w-full mx-4">
