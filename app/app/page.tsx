@@ -107,6 +107,8 @@ export default function AppPage() {
 
   const [loading, setLoading] = useState(true)
   const [isSwitchingNetwork, setIsSwitchingNetwork] = useState(false)
+  const [txHash, setTxHash] = useState<string | null>(null)
+  const [newMaxDeposit, setNewMaxDeposit] = useState("")
 
   // Admin check is now determined by isOwner state, assuming is owner is set correctly
   const isAdmin = isOwner
@@ -267,14 +269,32 @@ export default function AppPage() {
       const browserProvider = new ethers.BrowserProvider(provider)
       const signer = await browserProvider.getSigner()
 
+      // Check current network FIRST before any contract calls
+      const network = await browserProvider.getNetwork()
+      const chainId = Number(network.chainId)
+      console.log("[v0] Current chain ID:", chainId, "Expected:", MAINNET_CHAIN_ID)
+      setCurrentChainId(chainId)
+      const isCorrect = chainId === MAINNET_CHAIN_ID
+      setIsCorrectNetwork(isCorrect)
+
+      if (!isCorrect) {
+        setShowNetworkWarning(true)
+        setIsConnecting(false)
+        return
+      }
+
+      // Use live chain config from actual network
+      const liveChain = getChainConfig(chainId) ?? BNB_CHAIN
+      const decimals = liveChain.usdtDecimals
+
       const {
         matrixContract,
         usdtContract,
         matrixAddress: matAddr,
         usdtAddress: usdAddr,
-      } = getContractsForChain(signer, activeChain)
+      } = getContractsForChain(signer, liveChain)
 
-      console.log("[v0] Chain:", activeChain.name, "| Contract:", matAddr, "| USDT:", usdAddr)
+      console.log("[v0] Chain:", liveChain.name, "| Decimals:", decimals, "| Contract:", matAddr)
 
       setMatrixAddress(matAddr)
       setUsdtAddress(usdAddr)
@@ -283,35 +303,47 @@ export default function AppPage() {
       
       // Wrap refreshUser in error handling
       try {
-        await refreshUser(matrixContract, usdtContract, addr, activeChain.usdtDecimals)
+        await refreshUser(matrixContract, usdtContract, addr, decimals)
       } catch (refreshError) {
         console.error("[v0] Failed to refresh user data on connection:", refreshError)
         setError("Connected but failed to load data. Please refresh the page.")
       }
 
-      // Check if owner - wrapped in try-catch to handle contract interaction errors
+      // Check if owner/admin - BNB uses owner(), Base uses admin()
       try {
-        const owner = await matrixContract.owner()
-        const isOwnerResult = owner.toLowerCase() === addr.toLowerCase()
+        let adminAddr: string | null = null
+        try {
+          adminAddr = await matrixContract.owner()
+        } catch {
+          try {
+            adminAddr = await matrixContract.admin()
+          } catch {
+            adminAddr = liveChain.adminAddress ?? null
+          }
+        }
+        const knownAdmin = liveChain.adminAddress ?? null
+        const isOwnerResult =
+          (adminAddr ? adminAddr.toLowerCase() === addr.toLowerCase() : false) ||
+          (knownAdmin ? knownAdmin.toLowerCase() === addr.toLowerCase() : false)
         setIsOwner(isOwnerResult)
-        console.log("[v0] Is owner:", isOwnerResult, "Owner address:", owner)
+        console.log("[v0] Is owner:", isOwnerResult)
       } catch (ownerError) {
-        console.log("[v0] Could not fetch owner status:", ownerError)
-        setIsOwner(false)
+        const fallback = liveChain.adminAddress
+        setIsOwner(fallback ? fallback.toLowerCase() === addr.toLowerCase() : false)
       }
 
       // Load contract data with error handling for each call
       try {
         const currentBotPrice = await matrixContract.botPrice()
-        setBotPrice(fromUnits(currentBotPrice))
+        setBotPrice(fromUnits(currentBotPrice, decimals))
       } catch (error) {
         console.log("[v0] Could not fetch botPrice, using default:", error)
-        setBotPrice("0.10")
+        setBotPrice("47")
       }
 
       try {
         const currentMinDeposit = await matrixContract.minDeposit()
-        setMinDeposit(fromUnits(currentMinDeposit))
+        setMinDeposit(fromUnits(currentMinDeposit, decimals))
       } catch (error) {
         console.log("[v0] Could not fetch minDeposit, using default:", error)
         setMinDeposit("100")
@@ -334,20 +366,6 @@ export default function AppPage() {
         console.log("[v0] Could not fetch communityPoolBp, using default:", error)
         setCommunityPoolBp("100")
         setIsRewardsPaused(false)
-      }
-
-      // Check current network
-      const network = await browserProvider.getNetwork()
-      const chainId = Number(network.chainId)
-      console.log("[v0] Current chain ID:", chainId, "Expected:", MAINNET_CHAIN_ID)
-      setCurrentChainId(chainId)
-      const isCorrect = chainId === MAINNET_CHAIN_ID
-      setIsCorrectNetwork(isCorrect)
-
-      if (!isCorrect) {
-        setShowNetworkWarning(true)
-        setIsConnecting(false)
-        return
       }
 
       // Load user data
@@ -652,6 +670,7 @@ export default function AppPage() {
       const usdtBalance = await usdtContract.balanceOf(addr)
       const refCount = await mat.referralCount(addr)
       const userRefCode = await mat.referralCodeOf(addr)
+      const platformTotalStaked = await mat.totalStaked()
       let hasBot = false
 
       setDailyYield((Number(dailyRate) / 100).toFixed(2))
@@ -660,11 +679,11 @@ export default function AppPage() {
       if (isOwner) {
         try {
           const communityPool = await mat.communityPoolBalance()
-          setCommunityPoolBalance(fromUnits(communityPool))
+          setCommunityPoolBalance(fromUnits(communityPool, decimals))
         } catch {}
         try {
           const adminEarningsData = await mat.adminEarnings()
-          setAdminEarnings(fromUnits(adminEarningsData))
+          setAdminEarnings(fromUnits(adminEarningsData, decimals))
         } catch {}
         try {
           const lockDur = await mat.lockDuration()
@@ -688,7 +707,7 @@ export default function AppPage() {
         const numerator = principal * BigInt(dailyRate) * BigInt(elapsed)
         const denominator = BigInt(10000) * BigInt(86400)
         const profit = numerator / denominator
-        accruedProfit = fromUnits(profit)
+        accruedProfit = fromUnits(profit, decimals)
       }
 
       const depositTimeNum = Number(depositTime)
@@ -868,9 +887,11 @@ export default function AppPage() {
 
       const tx = await matrix.deposit(amt)
       setStatus("Depositing...")
-      await tx.wait()
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
       setStatus("Deposit successful")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
+    } catch (e: any) {
       setError(e.message || String(e))
     }
   }
@@ -908,7 +929,8 @@ export default function AppPage() {
       }
 
       setStatus("Step 2/2: Waiting for transaction confirmation...")
-      await tx.wait()
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
       setStatus("AI Node activated successfully!")
       setShowWhatsAppPrompt(true)
       setTimeout(() => setShowWhatsAppPrompt(false), 10000)
@@ -926,9 +948,10 @@ export default function AppPage() {
       setStatus("")
       const tx = await matrix.claimProfit()
       setStatus("Claiming...")
-      await tx.wait()
-      setStatus("Claimed")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
+      setStatus("Claimed successfully")
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -940,9 +963,10 @@ export default function AppPage() {
       setStatus("")
       const tx = await matrix.claimReferral()
       setStatus("Claiming referral...")
-      await tx.wait()
-      setStatus("Referral claimed")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
+      setStatus("Referral claimed successfully")
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -1070,10 +1094,11 @@ export default function AppPage() {
       const amt = ethers.parseUnits(String(withdrawAmount), USDT_DECIMALS)
       const tx = await matrix.withdrawStake(amt)
       setStatus("Withdrawing stake...")
-      await tx.wait()
+      const receipt = await tx.wait()
+      setTxHash(receipt.hash)
       setStatus("Stake withdrawn successfully!")
       setWithdrawAmount("")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
     } catch (e: any) {
       setError(e.message || String(e))
     }
@@ -2396,6 +2421,32 @@ export default function AppPage() {
           )}
         </main>
       </div>
+
+      {/* Fixed bottom toast - transaction confirmed */}
+      {txHash && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-emerald-900 border border-emerald-500/60 text-emerald-200 px-4 py-3 rounded-xl shadow-2xl max-w-sm w-full mx-4">
+          <div className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold">Transaction Confirmed</p>
+            <p className="text-xs text-emerald-400 truncate font-mono">{txHash}</p>
+          </div>
+          <a
+            href={`${activeChain.explorerUrl}/tx/${txHash}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-emerald-300 underline underline-offset-2 shrink-0"
+          >
+            View
+          </a>
+          <button
+            onClick={() => setTxHash(null)}
+            className="text-emerald-500 hover:text-emerald-300 shrink-0 text-lg leading-none"
+            aria-label="Dismiss"
+          >
+            &times;
+          </button>
+        </div>
+      )}
     </div>
   )
 }
