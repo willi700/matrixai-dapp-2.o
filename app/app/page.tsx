@@ -1190,53 +1190,14 @@ export default function AppPage() {
       <div className="matrix-rain" />
       <div className="matrix-overlay" />
 
-      {/* ── Base Chain: Contract Not Yet Deployed ──────────────────────────────
-           This overlay is shown when the user selects Base but the contract
-           address is still the zero address. Remove this block and set
-           BASE_CHAIN.isLive = true in lib/chains.ts once you deploy on Base.
+      {/* ── Base Chain: Contract Not Yet Deployed (REMOVED - BNB ONLY) ──────────────────────────────────
+           This section has been removed because we're running BNB-only now.
       */}
-      {selectedChainId === BASE_CHAIN.chainId && !BASE_CHAIN.isLive && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md">
-          <div className="max-w-md w-full mx-4 bg-gray-900 border-2 rounded-2xl p-8 text-center shadow-2xl"
-            style={{ borderColor: BASE_CHAIN.color + "66" }}>
-            <div
-              className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"
-              style={{ backgroundColor: BASE_CHAIN.color + "22", border: `2px solid ${BASE_CHAIN.color}66` }}
-            >
-              <span className="text-3xl font-black" style={{ color: BASE_CHAIN.color }}>B</span>
-            </div>
-            <h2 className="text-2xl font-bold text-white mb-2">Base Network</h2>
-            <p className="text-gray-400 mb-6 leading-relaxed">
-              The RAVO staking contract is being deployed on Base. Your BNB Smart Chain funds and positions are completely safe and unaffected.
-            </p>
-            <div className="bg-gray-800/60 rounded-xl p-4 mb-6 text-left space-y-2">
-              <div className="flex items-center gap-2 text-sm">
-                <span className="w-2 h-2 rounded-full bg-green-500" />
-                <span className="text-gray-300">BNB Smart Chain — Live & Active</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <span className="w-2 h-2 rounded-full bg-yellow-500 animate-pulse" />
-                <span className="text-gray-300">Base Network — Deploying Soon</span>
-              </div>
-            </div>
-            <button
-              onClick={() => handleChainSwitch(BNB_CHAIN.chainId)}
-              className="w-full py-3 rounded-xl font-semibold text-white transition-all hover:opacity-90"
-              style={{ backgroundColor: BNB_CHAIN.color + "cc" }}
-            >
-              Switch Back to BNB Chain
-            </button>
-          </div>
-        </div>
-      )}
       <div className="relative z-10">
         <Header
           account={account}
           connect={connect}
           disconnect={() => setAccount(null)}
-          activeChainId={selectedChainId}
-          onChainSwitch={handleChainSwitch}
-          isSwitchingNetwork={isSwitchingNetwork}
         />
 
         <div className="max-w-5xl mx-auto px-6 pt-4">
@@ -1271,7 +1232,7 @@ export default function AppPage() {
                 Autonomous Staking and Money Market
               </h1>
               <p className="text-xs sm:text-sm text-gray-300 max-w-3xl mx-auto leading-relaxed">
-                {`Stake ${activeChain.shortName === "Base" ? "Base" : "BEP20"} USDT on ${activeChain.name}, let AI backed strategies and real world money market allocations work for you. Earn daily yields, enjoy transparent on chain accounting, and participate in community rewards.`}
+                Stake BEP20 USDT on BNB Smart Chain, let AI backed strategies and real world money market allocations work for you. Earn daily yields, enjoy transparent on chain accounting, and participate in community rewards.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 mt-4">
                 <div className="bg-gray-900/40 border border-emerald-500/30 rounded-lg p-2 sm:p-3">
