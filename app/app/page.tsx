@@ -297,7 +297,6 @@ export default function AppPage() {
         setIsOwner(fallback ? fallback.toLowerCase() === addr.toLowerCase() : false)
         console.log("[v0] Fallback owner check used")
       }
-      }
 
       // Load contract data with error handling for each call
       try {
@@ -335,19 +334,6 @@ export default function AppPage() {
         setIsRewardsPaused(false)
       }
 
-      // Check current network
-      const network = await browserProvider.getNetwork()
-      const chainId = Number(network.chainId)
-      console.log("[v0] Current chain ID:", chainId, "Expected:", MAINNET_CHAIN_ID)
-      setCurrentChainId(chainId)
-      const isCorrect = chainId === MAINNET_CHAIN_ID
-      setIsCorrectNetwork(isCorrect)
-
-      if (!isCorrect) {
-        setShowNetworkWarning(true)
-        setIsConnecting(false)
-        return
-      }
       // Load user data
       const validationSuccess = await validateContract(matrixContract, usdtContract, matAddr, addr)
 
