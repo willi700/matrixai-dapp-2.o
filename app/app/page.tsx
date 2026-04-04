@@ -255,9 +255,9 @@ export default function AppPage() {
         usdtContract,
         matrixAddress: matAddr,
         usdtAddress: usdAddr,
-      } = getContractsForChain(signer, activeChain)
+      } = getContractsForChain(signer, liveChain)
 
-      console.log("[v0] Chain:", activeChain.name, "| Decimals:", decimals, "| Contract:", matAddr, "| USDT:", usdAddr)
+      console.log("[v0] Chain:", liveChain.name, "| Decimals:", decimals, "| Contract:", matAddr, "| USDT:", usdAddr)
       setMatrixAddress(matAddr)
       setUsdtAddress(usdAddr)
       setMatrix(matrixContract)
@@ -265,7 +265,7 @@ export default function AppPage() {
       
       // Wrap refreshUser in error handling
       try {
-        await refreshUser(matrixContract, usdtContract, addr, activeChain.usdtDecimals)
+        await refreshUser(matrixContract, usdtContract, addr, liveChain.usdtDecimals)
       } catch (refreshError) {
         console.error("[v0] Failed to refresh user data on connection:", refreshError)
         setError("Connected but failed to load data. Please refresh the page.")
@@ -301,7 +301,7 @@ export default function AppPage() {
       // Load contract data with error handling for each call
       try {
         const currentBotPrice = await matrixContract.botPrice()
-        setBotPrice(fromUnits(currentBotPrice, activeChain.usdtDecimals))
+        setBotPrice(fromUnits(currentBotPrice, liveChain.usdtDecimals))
       } catch (error) {
         console.log("[v0] Could not fetch botPrice, using default:", error)
         setBotPrice("0.10")
@@ -309,7 +309,7 @@ export default function AppPage() {
 
       try {
         const currentMinDeposit = await matrixContract.minDeposit()
-        setMinDeposit(fromUnits(currentMinDeposit, activeChain.usdtDecimals))
+        setMinDeposit(fromUnits(currentMinDeposit, liveChain.usdtDecimals))
       } catch (error) {
         console.log("[v0] Could not fetch minDeposit, using default:", error)
         setMinDeposit("100")
