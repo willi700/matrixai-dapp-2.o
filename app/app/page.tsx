@@ -138,7 +138,7 @@ export default function AppPage() {
     setMinDeposit("0")
     setIsOwner(false)
     setWalletBalance("0")
-    setReferralCount(0")
+    setReferralCount(0)
     setUserReferralCode("")
     setTotalStaked("0")
     setCurrentChainId(null)
@@ -148,41 +148,6 @@ export default function AppPage() {
     setContractValidationError(null)
     setReferralDownline([])
     setLeaderboardData([])
-
-    setSelectedChainId(chainId)
-
-    // If wallet is connected, ask it to switch networks too
-    if (typeof window !== "undefined" && window.ethereum) {
-      const targetChain = getChainConfig(chainId)
-      if (targetChain) {
-        try {
-          await window.ethereum.request({
-            method: "wallet_switchEthereumChain",
-            params: [{ chainId: targetChain.chainIdHex }],
-          })
-        } catch (switchErr: any) {
-          // Chain not added to wallet yet — add it
-          if (switchErr.code === 4902) {
-            try {
-              await window.ethereum.request({
-                method: "wallet_addEthereumChain",
-                params: [{
-                  chainId: targetChain.chainIdHex,
-                  chainName: targetChain.name,
-                  nativeCurrency: { name: targetChain.nativeCurrency, symbol: targetChain.nativeCurrency, decimals: 18 },
-                  rpcUrls: [targetChain.rpcUrl],
-                  blockExplorerUrls: [targetChain.explorerUrl],
-                }],
-              })
-            } catch (addErr) {
-              console.error("[v0] Failed to add chain to wallet:", addErr)
-            }
-          }
-        }
-      }
-    }
-
-    setIsSwitchingNetwork(false)
   }
   useEffect(() => {
     if (typeof window !== "undefined") {
