@@ -856,7 +856,8 @@ export default function AppPage() {
       const receipt = await tx.wait()
       setTxHash(receipt.hash)
       setStatus("Deposit successful")
-      await refreshUser(matrix, usdt, account!, USDT_DECIMALS) // Pass usdt contract
+      await refreshUser(matrix, usdt, account!, USDT_DECIMALS)
+    } catch (e: any) {
       setError(e.message || String(e))
     }
   }
@@ -1609,7 +1610,6 @@ export default function AppPage() {
                         </button>
                       </div>
                     </div>
-                    )}
                   </div>
 
                   {/* Referral Stats Card */}
